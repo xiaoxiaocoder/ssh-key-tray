@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Switching between the Keys, Hosts and Settings panes no longer reloads the
+  view: all three stay mounted, so the pane is painted in the same frame
+  instead of flashing an empty state while the data arrives.
+
 ## [2.0.0] - 2026-12-16
 
 ### Changed

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import KeysView from "./views/KeysView.vue";
 import HostsView from "./views/HostsView.vue";
@@ -15,6 +15,7 @@ const version = ref("");
 const keyCount = ref(0);
 const hostCount = ref(0);
 const reloadToken = ref(0);
+const contentRef = ref<HTMLElement | null>(null);
 let unlisteners: UnlistenFn[] = [];
 
 const tabs: { id: Tab; labelKey: string }[] = [
@@ -72,6 +73,11 @@ onMounted(async () => {
 onUnmounted(() => {
   unlisteners.forEach((stop) => stop());
 });
+
+// Each pane keeps its own scroll offset; start a freshly opened pane at the top.
+watch(tab, () => {
+  if (contentRef.value) contentRef.value.scrollTop = 0;
+});
 </script>
 
 <template>
@@ -112,18 +118,20 @@ onUnmounted(() => {
     </aside>
 
     <main class="main">
-      <div class="content">
-        <KeysView
-          v-if="tab === 'keys'"
-          :reload-token="reloadToken"
-          @changed="onChanged"
-        />
-        <HostsView
-          v-else-if="tab === 'hosts'"
-          :reload-token="reloadToken"
-          @changed="onChanged"
-        />
-        <SettingsView v-else :reload-token="reloadToken" @changed="onChanged" />
+      <!--
+        All three views stay mounted: switching tabs only toggles visibility, so
+        the panes never re-fetch or flash an empty state while the data arrives.
+      -->
+      <div class="content" ref="contentRef">
+        <div v-show="tab === 'keys'">
+          <KeysView :reload-token="reloadToken" @changed="onChanged" />
+        </div>
+        <div v-show="tab === 'hosts'">
+          <HostsView :reload-token="reloadToken" @changed="onChanged" />
+        </div>
+        <div v-show="tab === 'settings'">
+          <SettingsView :reload-token="reloadToken" @changed="onChanged" />
+        </div>
       </div>
     </main>
 

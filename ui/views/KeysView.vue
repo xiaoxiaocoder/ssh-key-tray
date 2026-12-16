@@ -124,7 +124,7 @@ void load();
     </div>
   </header>
 
-  <div v-if="keys.length === 0" class="card empty">
+  <div v-if="keys.length === 0 && !loading" class="card empty">
     <div class="empty-title">{{ t("keys.empty.title") }}</div>
     <div>{{ t("keys.empty.hint", { dir: sshDir || "~/.ssh" }) }}</div>
   </div>
