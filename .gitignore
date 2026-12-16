@@ -35,3 +35,6 @@ Thumbs.db
 
 # Local configuration
 *.local.toml
+
+# WorkBuddy workspace metadata
+.workbuddy/
