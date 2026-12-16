@@ -13,6 +13,11 @@
 - 菜单项同时显示文件名和注释，例如 `id_ed25519.pub  (me@laptop)`。
 - 点击任意公钥即可复制完整内容到剪贴板。
 - 剪贴板优先使用 `pyperclip`，失败时回退到 `tkinter`。
+- **生成密钥**：在托盘弹窗中选择 Ed25519 / RSA / ECDSA、密钥长度、注释、密码短语和文件名，
+  由系统 `ssh-keygen` 生成。
+- **主机与私钥**：为域名 / IP / 别名选择对应私钥，自动写入 `~/.ssh/config` 的 `IdentityFile`
+  （保留备份）并复制该主机公钥到剪贴板。主机来源为 `~/.ssh/config` 与可选的
+  `~/.ssh_key_tray_hosts.json` 映射文件，可在菜单中维护后者。
 - 跨平台：Windows、macOS、Linux。
 - 托盘图标由 Pillow 在内存中生成，无需附带图片资源。
 - 可打包为单文件可执行程序 / `.app`，最终用户无需安装 Python。
@@ -54,6 +59,15 @@ python run.py
 启动后系统托盘出现图标，点击菜单可：
 
 - **选择公钥** —— 将完整公钥复制到剪贴板。
+- **生成密钥...** —— 弹窗中选择算法（Ed25519 / RSA / ECDSA）、长度、注释、密码短语和文件名，
+  密钥对写入 `~/.ssh`，菜单自动刷新。需要 `PATH` 中有 `ssh-keygen`
+  （Windows 10+ 的 OpenSSH 客户端自带，否则请安装 OpenSSH）。
+- **主机与私钥** —— 鼠标划开列出已配置主机，每个主机展开显示 `~/.ssh` 中带 `.pub` 的私钥，
+  当前 `IdentityFile` 会有标记。选中某个私钥即把它写入该主机的 `IdentityFile`
+  （会保留 `.ssh-key-tray.bak` 备份），并复制其公钥到剪贴板，方便粘贴到服务器
+  `authorized_keys`。**添加主机映射...** 可把域名/IP/别名绑定到某私钥（保存在
+  `~/.ssh_key_tray_hosts.json`），**删除主机映射...** 可撤销；来自 `~/.ssh/config`
+  的主机需自行编辑该文件删除。
 - **刷新列表** —— 重新扫描 `~/.ssh` 并重建菜单。
 - **打开 .ssh 目录** —— 在文件管理器中打开 `~/.ssh`。
 - **设置** —— 鼠标划开可见：
@@ -126,7 +140,7 @@ git tag v1.0.1 && git push --follow-tags
 ```
 .
 ├── src/ssh_key_tray/      # 应用包（core、icons、app、cli、settings、
-│                          #   i18n、platform_utils）
+│                          #   i18n、keygen、hosts、dialogs、platform_utils）
 ├── tests/                 # pytest 测试（兼容无界面环境）
 ├── scripts/               # build.py、bump_version.py、changelog.py
 ├── .github/workflows/     # CI 与矩阵构建/发布

@@ -103,7 +103,11 @@ def _run(command: list[str]) -> None:
 
 
 def _hidden_imports() -> list[str]:
-    imports = ["pystray", "pyperclip", "PIL", "PIL.Image", "PIL.ImageDraw"]
+    imports = [
+        "pystray", "pyperclip", "PIL", "PIL.Image", "PIL.ImageDraw",
+        # dialogs.py imports these lazily; make sure PyInstaller includes them.
+        "tkinter", "tkinter.ttk", "tkinter.messagebox",
+    ]
     if sys.platform == "win32":
         imports.append("pystray._win32")
     elif sys.platform == "darwin":

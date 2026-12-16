@@ -14,6 +14,12 @@ by filename and comment, and copies the selected key to your clipboard.
 - Menu labels show the filename plus the key comment (e.g. `id_ed25519.pub  (me@laptop)`).
 - Click any key to copy its full contents to the clipboard.
 - Clipboard works via `pyperclip` with a `tkinter` fallback.
+- **Generate keys** from the tray: choose Ed25519 / RSA / ECDSA, bit length,
+  comment, passphrase and filename in a dialog; `ssh-keygen` does the work.
+- **Hosts & keys**: select a private key for a domain / IP / alias. The app
+  writes `IdentityFile` into `~/.ssh/config` (keeping a backup) and copies that
+  host's public key to the clipboard. Hosts come from `~/.ssh/config` plus an
+  optional `~/.ssh_key_tray_hosts.json` mapping you can edit from the menu.
 - Cross-platform: Windows, macOS and Linux.
 - Tray icon is generated in memory — no external image assets required.
 - Ships as a single executable / `.app` bundle with no Python install needed.
@@ -56,6 +62,19 @@ python run.py
 Once started, an icon appears in your system tray. Click it to:
 
 - **Select a key** — copies the full public key to the clipboard.
+- **Generate key...** — opens a dialog to pick the algorithm (Ed25519, RSA,
+  ECDSA), bit length, comment, passphrase and filename. The pair is written to
+  `~/.ssh` and the menu refreshes automatically. Requires `ssh-keygen` on
+  `PATH` (Windows 10+ ships it as OpenSSH Client; otherwise install OpenSSH).
+- **Hosts & keys** — hover to see configured hosts. Each host expands to the
+  private keys in `~/.ssh` that have a matching `.pub`; the current
+  `IdentityFile` is marked. Selecting one updates that host's `IdentityFile`
+  in `~/.ssh/config` (a `.ssh-key-tray.bak` backup is kept) and copies its
+  public key to the clipboard — handy for pasting into a server's
+  `authorized_keys`. Use **Add host mapping...** to bind a domain/IP/alias to
+  a private key (stored in `~/.ssh_key_tray_hosts.json`), and
+  **Remove host mapping...** to undo it. Config-derived hosts cannot be
+  removed here; edit `~/.ssh/config` for those.
 - **Refresh list** — rescans `~/.ssh` and rebuilds the menu.
 - **Open .ssh folder** — opens `~/.ssh` in your file manager.
 - **Settings** — hover to reveal:
@@ -135,7 +154,8 @@ history, and attaches the archives to a GitHub Release.
 ```
 .
 ├── src/ssh_key_tray/      # application package (core, icons, app, cli,
-│                          #   settings, i18n, platform_utils)
+│                          #   settings, i18n, keygen, hosts, dialogs,
+│                          #   platform_utils)
 ├── tests/                 # pytest suite (headless-friendly)
 ├── scripts/               # build.py, bump_version.py, changelog.py
 ├── .github/workflows/     # CI + matrix build/release

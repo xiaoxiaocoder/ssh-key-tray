@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Generate SSH key pairs from the tray dialog: Ed25519 / RSA / ECDSA, bit
+  length, comment, passphrase and filename (requires system `ssh-keygen`).
+- Hosts & keys menu: bind a domain/IP/alias to a private key, write
+  `IdentityFile` into `~/.ssh/config` (with backup) and copy the public key.
+  Hosts are merged from `~/.ssh/config` and a custom
+  `~/.ssh_key_tray_hosts.json` mapping maintained in the menu.
 - Settings submenu with a start-on-boot checkbox (enabled by default) and a
   language switcher (English default, switchable to 中文).
 - Bilingual UI strings and persisted user preferences (`~/.ssh_key_tray.json`).

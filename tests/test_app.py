@@ -12,7 +12,9 @@ class FakeMenuItem:
         self.enabled = enabled
 
     def is_checked(self):
-        return bool(self.checked_fn(None)) if self.checked_fn else False
+        if callable(self.checked_fn):
+            return bool(self.checked_fn(None))
+        return bool(self.checked_fn)
 
 
 class FakeMenu:
@@ -38,10 +40,15 @@ def _build(ssh_dir, language="zh"):
 def test_build_menu_lists_keys_and_actions(ssh_dir):
     menu = _build(ssh_dir)
     labels = [item.label for item in menu.items]
-    assert len(menu.items) == 4 + 4  # four .pub files + refresh/open/settings/quit
+    # four .pub files + generate/hosts + refresh/open/settings/quit
+    assert len(menu.items) == 4 + 6
     assert "id_ed25519.pub  (me@laptop)" in labels
     assert "id_rsa.pub  (server@example)" in labels
-    assert labels[-4:] == ["刷新列表", "打开 .ssh 目录", "设置", "退出"]
+    assert labels[-6:] == [
+        "生成密钥...", "主机与私钥", "刷新列表", "打开 .ssh 目录", "设置", "退出"
+    ]
+    assert callable(menu.items[-6].action)  # generate key
+    assert isinstance(menu.items[-5].action, FakeMenu)  # hosts submenu
     assert callable(menu.items[-4].action)
     assert callable(menu.items[-3].action)
     assert isinstance(menu.items[-2].action, FakeMenu)  # settings submenu
@@ -59,8 +66,10 @@ def test_build_menu_empty_directory(tmp_path):
 def test_build_menu_default_language_is_english(ssh_dir):
     menu = app.build_menu(ssh_dir, menu_cls=FakeMenu, item_cls=FakeMenuItem, language="en")
     labels = [item.label for item in menu.items]
-    assert labels[-4:] == ["Refresh list", "Open .ssh folder", "Settings", "Quit"]
-    assert all(not any("\u4e00" <= char <= "\u9fff" for char in label) for label in labels[-4:])
+    assert labels[-6:] == [
+        "Generate key...", "Hosts & keys", "Refresh list", "Open .ssh folder", "Settings", "Quit"
+    ]
+    assert all(not any("\u4e00" <= char <= "\u9fff" for char in label) for label in labels[-6:])
 
 
 def test_settings_submenu_autostart_and_languages(ssh_dir, monkeypatch):
@@ -150,3 +159,98 @@ def test_language_handler_switches_and_rebuilds(monkeypatch, recorded_notificati
     assert saved == {"code": "zh"}
     assert recorded_notifications == ["语言已切换为中文"]
     assert icon.menu is new_menu
+
+
+def test_hosts_menu_lists_hosts_and_keys(ssh_dir, monkeypatch):
+    from ssh_key_tray import hosts
+
+    (ssh_dir / "id_ed25519").write_text("private", encoding="utf-8")
+    (ssh_dir / "id_rsa").write_text("private", encoding="utf-8")
+    (ssh_dir / "config").write_text(
+        f"Host github.com\n    IdentityFile {ssh_dir / 'id_ed25519'}\n", encoding="utf-8"
+    )
+    import json
+
+    mapping = ssh_dir.parent / ".ssh_key_tray_hosts.json"
+    mapping.write_text(json.dumps({"10.0.0.5": str(ssh_dir / "id_rsa")}), encoding="utf-8")
+
+    menu = _build(ssh_dir)
+    hosts_item = menu.items[-5]
+    submenu = hosts_item.action
+    host_labels = [item.label for item in submenu.items]
+    assert "github.com" in host_labels and "10.0.0.5" in host_labels
+
+    gh_keys = next(item for item in submenu.items if item.label == "github.com").action.items
+    assert [item.label for item in gh_keys][:2] == ["id_ed25519  (当前)", "id_rsa"]
+    assert gh_keys[0].is_checked() is True and gh_keys[0].radio is True
+    assert gh_keys[1].is_checked() is False
+
+
+def test_generate_key_handler_success(ssh_dir, monkeypatch, recorded_notifications):
+    from ssh_key_tray import dialogs, keygen
+
+    options = keygen.KeyOptions("ed25519", 256, "", "", "id_new")
+    monkeypatch.setattr(dialogs, "ask_key_options", lambda *a, **k: options)
+
+    def fake_generate(opts, directory):
+        return True, "", directory / opts.filename, directory / (opts.filename + ".pub")
+
+    monkeypatch.setattr(keygen, "generate_key", fake_generate)
+    new_menu = object()
+    monkeypatch.setattr(app, "build_menu", lambda directory: new_menu)
+    icon = FakeIcon()
+    app.make_generate_key_handler(ssh_dir, "zh")(icon, None)
+    assert recorded_notifications == ["密钥已生成：id_new"]
+    assert icon.menu is new_menu
+
+
+def test_generate_key_handler_no_gui(ssh_dir, monkeypatch, recorded_notifications):
+    from ssh_key_tray import dialogs
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("no display")
+
+    monkeypatch.setattr(dialogs, "ask_key_options", boom)
+    app.make_generate_key_handler(ssh_dir, "zh")(FakeIcon(), None)
+    assert recorded_notifications == ["无法打开窗口（当前没有图形环境）"]
+
+
+def test_host_key_handler_sets_identity_and_copies_pub(ssh_dir, monkeypatch, recorded_notifications):
+    from ssh_key_tray import hosts
+
+    calls = []
+    monkeypatch.setattr(hosts, "set_identity_file", lambda host, key, directory: calls.append((host, key)) or (True, ""))
+    copied = []
+    monkeypatch.setattr(core, "copy_to_clipboard", lambda text: copied.append(text) or (True, ""))
+    new_menu = object()
+    monkeypatch.setattr(app, "build_menu", lambda directory: new_menu)
+    icon = FakeIcon()
+
+    app.make_host_key_handler("github.com", ssh_dir / "id_ed25519.pub", ssh_dir, "zh")(icon, None)
+    assert calls == [("github.com", str(ssh_dir / "id_ed25519.pub"))]
+    assert copied == [core.read_pubkey(ssh_dir / "id_ed25519.pub")]
+    assert recorded_notifications == ["已为 github.com 设置 IdentityFile，并复制公钥"]
+    assert icon.menu is new_menu
+
+
+def test_add_and_remove_host_handlers(ssh_dir, monkeypatch, recorded_notifications):
+    from ssh_key_tray import dialogs, hosts
+
+    (ssh_dir / "id_ed25519").write_text("private", encoding="utf-8")
+    monkeypatch.setattr(dialogs, "ask_host_mapping", lambda *a, **k: ("new.host", "id_ed25519"))
+    monkeypatch.setattr(dialogs, "ask_choice", lambda *a, **k: "new.host")
+    new_menu = object()
+    monkeypatch.setattr(app, "build_menu", lambda directory: new_menu)
+
+    icon = FakeIcon()
+    app.make_add_host_handler(ssh_dir, "zh")(icon, None)
+    assert recorded_notifications == ["已添加主机：new.host"]
+    assert hosts.load_mappings(ssh_dir.parent / ".ssh_key_tray_hosts.json")["new.host"] == str(
+        ssh_dir / "id_ed25519"
+    )
+
+    recorded_notifications.clear()
+    app.make_remove_host_handler(ssh_dir, "zh")(icon, None)
+    assert recorded_notifications == ["已删除主机：new.host"]
+    assert hosts.load_mappings(ssh_dir.parent / ".ssh_key_tray_hosts.json") == {}
+
