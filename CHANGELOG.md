@@ -6,11 +6,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-- Switching between the Keys, Hosts and Settings panes no longer reloads the
-  view: all three stay mounted, so the pane is painted in the same frame
-  instead of flashing an empty state while the data arrives.
-
 ## [2.0.0] - 2026-12-16
 
 ### Changed
@@ -24,7 +19,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Launching the app no longer opens a window: it starts silently in the tray,
   and only one instance runs at a time. Closing the window hides it again.
 - Start-on-boot is available from both the tray menu and the settings panel and
-  shares one preference.
+  shares one preference. It is on by default, and the login item is reconciled
+  on every launch so a registration lost to a moved binary or a cleaned
+  registry is restored.
+- The settings entry sits at the bottom of the sidebar as a full-width row with
+  the application name and version inline on its right edge.
+- The Keys, Hosts and Settings panes stay mounted, so switching tabs paints in
+  the same frame instead of flashing an empty state while data arrives.
+- Dev builds write to `src-tauri/target/dev-cli`, which keeps them out of the
+  target directory rust-analyzer holds open for proc-macro DLLs (`LNK1104` on
+  Windows).
+- The default release profile drops LTO and uses 16 codegen units, cutting a
+  local release build from ~101 s to ~4 s. Shipped assets keep thin LTO with a
+  single codegen unit through `npm run tauri:dist` and the CI workflow.
 - CI moved to `.github/workflows/tauri.yml`, which builds Windows (NSIS + MSI),
   macOS (dmg, arm64 + x64) and Linux (deb + AppImage) bundles.
 
@@ -35,13 +42,30 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cleaned up together.
 - Window text is selectable, so key names and fingerprints can be copied with
   Ctrl+C.
+- The protocol tag hugs the top-left corner of each key card and each key family
+  gets its own colour pair for the light and dark themes.
+- A protocol dropdown next to the search box filters the list by key type; only
+  the types present in the SSH directory are offered, and the tag text itself is
+  searchable too.
+- Host addresses are validated before they reach `~/.ssh/config`: empty input,
+  whitespace, wildcards, `user@`/port/path forms, oversized names and malformed
+  IPv4, IPv6 or DNS names are rejected in both the dialog and the backend.
+- A bilingual closing line at the bottom of the settings page, in a light grey
+  that stays quiet next to the cards.
+- The About row links to the source repository on GitHub.
+
+### Fixed
+- A host name containing a newline could inject extra directives into the SSH
+  config; the address is now validated on both sides of the IPC boundary.
+- The "no matching keys" empty state used the search placeholder as its text;
+  it has its own string now.
 
 ### Removed
 - The Python implementation (`src/ssh_key_tray/`, `tests/`, `scripts/`,
   `pyproject.toml`, `requirements*.txt`, `MANIFEST.in`, `run.py`) and its
   PyInstaller workflow. The 1.x code remains available in git history.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-16
 
 ### Fixed
 - Fixed the "刷新失败: True" notification and host mappings that appeared to
@@ -104,5 +128,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ``xdg-open`` / ``open`` are invoked without a shell, so paths with spaces
   are handled safely.
 
-[Unreleased]: https://github.com/xiaoxiaocoder/ssh-key-tray/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/xiaoxiaocoder/ssh-key-tray/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v2.0.0
 [1.0.0]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v1.0.0
