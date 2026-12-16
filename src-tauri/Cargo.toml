@@ -18,9 +18,16 @@ tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# Local builds stay fast; shipped artifacts get the slow settings.
+# `npm run tauri:dist` and the GitHub workflow override this back to
+# lto = "thin" + codegen-units = 1 via CARGO_PROFILE_RELEASE_* env vars.
+#
+# Measured on this machine (368 crates, one source file touched):
+#   lto = "thin" + codegen-units = 1  ->  ~101s, 3.9 MB exe
+#   lto = false + codegen-units = 16  ->   ~4.2s, 4.1 MB exe
 [profile.release]
-codegen-units = 1
-lto = "thin"
+codegen-units = 16
+lto = false
 opt-level = "s"
 panic = "abort"
 strip = true

@@ -13,6 +13,7 @@
     "tauri": "tauri",
     "tauri:dev": "node scripts/tauri-dev.mjs",
     "tauri:bundle": "tauri build",
+    "tauri:dist": "node scripts/tauri-dist.mjs",
     "tauri:build": "tauri build --no-bundle"
   },
   "dependencies": {

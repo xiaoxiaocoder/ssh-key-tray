@@ -46,6 +46,30 @@ npm run tauri:dev      # 开发模式：Vite 热更新 + cargo 增量编译
 npm run build          # 只构建前端（输出 dist-ui/）
 npm run tauri:build    # 编译 release 可执行文件，不生成安装包
 npm run tauri:bundle   # 生成安装包：Windows msi/nsis、macOS dmg、Linux deb/AppImage
+npm run tauri:dist     # 发版用：与 CI 一致（thin LTO + codegen-units=1）+ 打安装包
+```
+
+本机实测（368 个 crate，改一个 Rust 文件后重新构建）：
+
+| 场景 | 命令 | 耗时 |
+| --- | --- | --- |
+| dev 增量（改一个文件） | `npm run tauri:dev` 内的 cargo | ~5.6s |
+| dev 无改动 | 同上 | ~4.7s |
+| release，thin LTO + cgu=1 | `npm run tauri:dist` | ~101s |
+| release，无 LTO + cgu=16 | `npm run tauri:build` / `tauri:bundle` | ~4.2s |
+
+因此 `[profile.release]` 默认取快的那一档，`tauri:dist` 用 `CARGO_PROFILE_RELEASE_LTO`
+/ `CARGO_PROFILE_RELEASE_CODEGEN_UNITS` 环境变量把它调回发的档位；CI 完全一样。
+代价只是 exe 从 3.9 MB 变成 4.1 MB。
+
+注意这一档位只影响最终链接这一步：实测从 `tauri:bundle` 切到 `tauri:dist` 只重编
+本 crate，25 秒内就能出包，不需要清缓存。
+
+只想验一个安装包时只打需要的那一种；本机实测纯打包 nsis 约 11 秒、msi（WiX）约 11 秒，
+两者都打则翻倍：
+
+```bash
+npm run tauri:bundle -- --bundles nsis
 ```
 
 产物位置：`src-tauri/target/release/ssh-key-tray.exe`（macOS/Linux 同名二进制），
