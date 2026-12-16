@@ -62,7 +62,11 @@ pub fn read_key_type(text: &str) -> String {
 /// `ssh-keygen -lf` gives `256 SHA256:xxx comment (ED25519)`.
 pub fn fingerprint(pub_path: &Path) -> String {
     let binary = crate::keygen::find_ssh_keygen();
-    let args = vec!["-l".to_string(), "-f".to_string(), pub_path.to_string_lossy().to_string()];
+    let args = vec![
+        "-l".to_string(),
+        "-f".to_string(),
+        pub_path.to_string_lossy().to_string(),
+    ];
     let Ok(output) = crate::util::run_captured(&binary, &args) else {
         return String::new();
     };

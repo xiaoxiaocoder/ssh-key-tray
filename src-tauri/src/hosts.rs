@@ -92,7 +92,8 @@ fn split_blocks(lines: &[String]) -> Vec<Block> {
     let mut blocks = Vec::new();
     for (index, line) in lines.iter().enumerate() {
         let stripped = line.trim();
-        if !(stripped.to_lowercase().starts_with("host ") && stripped.split_whitespace().count() > 1)
+        if !(stripped.to_lowercase().starts_with("host ")
+            && stripped.split_whitespace().count() > 1)
         {
             continue;
         }
@@ -135,12 +136,12 @@ pub fn parse_config_text(text: &str) -> Vec<(String, String)> {
             .iter()
             .map(|line| line.trim())
             .find(|line| line.to_lowercase().starts_with("identityfile "))
-            .map(|line| line.split_once(' ').map(|(_, value)| value.trim()).unwrap_or(""))
-            .map(|value| {
-                crate::paths::expand(value)
-                    .to_string_lossy()
-                    .to_string()
-            });
+            .map(|line| {
+                line.split_once(' ')
+                    .map(|(_, value)| value.trim())
+                    .unwrap_or("")
+            })
+            .map(|value| crate::paths::expand(value).to_string_lossy().to_string());
         let Some(identity) = identity else {
             continue;
         };
@@ -169,7 +170,8 @@ pub fn load_mappings(path: &Path) -> Vec<(String, String)> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
-    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(&text) else {
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(&text)
+    else {
         return Vec::new();
     };
     map.iter()
@@ -195,7 +197,8 @@ fn save_mappings(pairs: &[(String, String)], path: &Path) -> Result<(), String> 
     }
     let text = serde_json::to_string_pretty(&serde_json::Value::Object(map))
         .map_err(|error| crate::i18n::t_with("err_mapping_save", &error.to_string()))?;
-    fs::write(path, text).map_err(|error| crate::i18n::t_with("err_mapping_save", &error.to_string()))
+    fs::write(path, text)
+        .map_err(|error| crate::i18n::t_with("err_mapping_save", &error.to_string()))
 }
 
 pub fn add_mapping(host: &str, key_path: &str, path: &Path) -> Result<(), String> {
@@ -238,7 +241,7 @@ pub fn merge_hosts(ssh_dir: &Path, mapping_path: &Path) -> Vec<HostInfo> {
         entries.push((host, key, "mapping".to_string()));
     }
 
-    entries.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+    entries.sort_by_key(|entry| entry.0.to_lowercase());
     entries
         .into_iter()
         .map(|(host, key_path, source)| {
@@ -321,8 +324,14 @@ fn update_config_text(text: &str, host: &str, key_path: &str) -> String {
     let mut wildcard_insert_at: Option<usize> = None;
 
     for block in &blocks {
-        let concrete = block.patterns.iter().filter(|pattern| !is_wildcard(pattern));
-        if concrete.clone().any(|pattern| wildcard_match(pattern, host)) {
+        let concrete = block
+            .patterns
+            .iter()
+            .filter(|pattern| !is_wildcard(pattern));
+        if concrete
+            .clone()
+            .any(|pattern| wildcard_match(pattern, host))
+        {
             // Wildcard blocks (`Host *`) apply to every host; never rewrite them.
             ensure_identity_lines(&mut lines, block.start, block.end, key_path);
             return join_lines(&lines);
@@ -351,7 +360,11 @@ fn update_config_text(text: &str, host: &str, key_path: &str) -> String {
             }
         }
         None => {
-            if lines.last().map(|line| !line.trim().is_empty()).unwrap_or(false) {
+            if lines
+                .last()
+                .map(|line| !line.trim().is_empty())
+                .unwrap_or(false)
+            {
                 lines.push(String::new());
             }
             lines.extend(new_block);
@@ -373,8 +386,10 @@ fn write_config_atomically(target: &Path, original: &str, updated: &str) -> Resu
         let _ = fs::write(sibling(target, BACKUP_SUFFIX), original);
     }
     let temp = sibling(target, TEMP_SUFFIX);
-    fs::write(&temp, updated).map_err(|error| crate::i18n::t_with("err_config_update", &error.to_string()))?;
-    fs::rename(&temp, target).map_err(|error| crate::i18n::t_with("err_config_update", &error.to_string()))?;
+    fs::write(&temp, updated)
+        .map_err(|error| crate::i18n::t_with("err_config_update", &error.to_string()))?;
+    fs::rename(&temp, target)
+        .map_err(|error| crate::i18n::t_with("err_config_update", &error.to_string()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -409,8 +424,14 @@ pub fn remove_identity_file(host: &str, ssh_dir: &Path) -> Result<(), String> {
 
     let blocks = split_blocks(&lines);
     for block in blocks.iter().rev() {
-        let concrete = block.patterns.iter().filter(|pattern| !is_wildcard(pattern));
-        if !concrete.clone().any(|pattern| wildcard_match(pattern, host)) {
+        let concrete = block
+            .patterns
+            .iter()
+            .filter(|pattern| !is_wildcard(pattern));
+        if !concrete
+            .clone()
+            .any(|pattern| wildcard_match(pattern, host))
+        {
             continue;
         }
         let body: Vec<String> = lines[block.start + 1..block.end]

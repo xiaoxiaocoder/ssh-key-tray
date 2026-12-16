@@ -36,7 +36,10 @@ pub fn expand(value: &str) -> PathBuf {
     if trimmed == "~" {
         return home_dir();
     }
-    if let Some(rest) = trimmed.strip_prefix("~/").or_else(|| trimmed.strip_prefix("~\\")) {
+    if let Some(rest) = trimmed
+        .strip_prefix("~/")
+        .or_else(|| trimmed.strip_prefix("~\\"))
+    {
         return home_dir().join(rest);
     }
     PathBuf::from(trimmed)

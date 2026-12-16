@@ -98,7 +98,11 @@ pub fn validate(options: &KeyOptions, dir: &Path) -> Result<(), String> {
         return Err(crate::i18n::t("err_invalid_filename"));
     }
     if dir.join(filename).exists() || dir.join(format!("{filename}.pub")).exists() {
-        return Err(format!("{}: {}", crate::i18n::t("err_key_exists"), filename));
+        return Err(format!(
+            "{}: {}",
+            crate::i18n::t("err_key_exists"),
+            filename
+        ));
     }
     Ok(())
 }
@@ -161,7 +165,11 @@ pub fn generate(options: &KeyOptions, dir: &Path) -> Result<(PathBuf, PathBuf), 
         } else {
             stderr
         };
-        return Err(format!("{}: {}", crate::i18n::t("err_keygen_failed"), detail));
+        return Err(format!(
+            "{}: {}",
+            crate::i18n::t("err_keygen_failed"),
+            detail
+        ));
     }
     if !private_path.exists() || !public_path.exists() {
         return Err(crate::i18n::t("err_keypair_incomplete"));

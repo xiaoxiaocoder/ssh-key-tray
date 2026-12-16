@@ -61,7 +61,11 @@ pub fn copy_public_key(app: AppHandle, path: String) -> Result<String, String> {
 /// reference: `IdentityFile` blocks in `~/.ssh/config` and the app's own
 /// `host -> key` mapping file.
 #[tauri::command]
-pub fn delete_key(app: AppHandle, path: String, confirm: String) -> Result<DeleteKeyResult, String> {
+pub fn delete_key(
+    app: AppHandle,
+    path: String,
+    confirm: String,
+) -> Result<DeleteKeyResult, String> {
     let dir = paths::ssh_dir();
     let public = PathBuf::from(&path);
 
@@ -75,7 +79,12 @@ pub fn delete_key(app: AppHandle, path: String, confirm: String) -> Result<Delet
     }
 
     // Only files that really live directly inside ~/.ssh may be removed.
-    let inside_ssh_dir = match (public.parent().and_then(|parent| fs::canonicalize(parent).ok()), fs::canonicalize(&dir).ok()) {
+    let inside_ssh_dir = match (
+        public
+            .parent()
+            .and_then(|parent| fs::canonicalize(parent).ok()),
+        fs::canonicalize(&dir).ok(),
+    ) {
         (Some(parent), Some(root)) => parent == root,
         _ => false,
     };
@@ -98,7 +107,8 @@ pub fn delete_key(app: AppHandle, path: String, confirm: String) -> Result<Delet
     let _ = hosts::remove_key_mappings(&private, &paths::hosts_mapping_path());
 
     let removed_private = if private.is_file() {
-        fs::remove_file(&private).map_err(|error| i18n::t_with("err_delete_key", &error.to_string()))?;
+        fs::remove_file(&private)
+            .map_err(|error| i18n::t_with("err_delete_key", &error.to_string()))?;
         true
     } else {
         false
@@ -238,7 +248,8 @@ pub fn open_ssh_dir() -> Result<(), String> {
     if !dir.exists() {
         let _ = fs::create_dir_all(&dir);
     }
-    paths::open_in_file_manager(&dir).map_err(|error| i18n::t_with("err_open_dir", &error.to_string()))
+    paths::open_in_file_manager(&dir)
+        .map_err(|error| i18n::t_with("err_open_dir", &error.to_string()))
 }
 
 // --- Misc -----------------------------------------------------------------
