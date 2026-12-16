@@ -4,6 +4,10 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+> **2.0 已重构为 Tauri + Vue 3。** 现在是一个 Tauri 2 桌面应用：Rust 后端 + Vue 3 前端，
+> 详见 [TAURI.md](TAURI.md)。下面这份文档描述的 Python 实现仍保留在 `src/ssh_key_tray/`，
+> 可以继续使用。
+
 一个常驻系统托盘的小工具，让你一键访问 SSH 公钥。启动时扫描 `~/.ssh` 下的
 `*.pub` 文件，在托盘菜单中按「文件名 + 注释」列出，点击即可将完整公钥复制到剪贴板。
 

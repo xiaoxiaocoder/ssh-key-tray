@@ -42,3 +42,10 @@ Thumbs.db
 
 # WorkBuddy workspace metadata
 .workbuddy/
+
+# --- Tauri + Vue front end ---
+node_modules/
+dist-ui/
+src-tauri/target/
+src-tauri/gen/
+*.log

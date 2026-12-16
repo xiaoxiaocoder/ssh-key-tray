@@ -4,6 +4,10 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+> **2.0 is a Tauri + Vue 3 rewrite.** The app now ships as a Tauri 2 desktop app with a
+> Rust backend and a Vue 3 front end — see [TAURI.md](TAURI.md). The Python
+> implementation documented below still lives in `src/ssh_key_tray/` and keeps working.
+
 A tiny system-tray application that gives you one-click access to your SSH
 public keys. It scans `~/.ssh` for `*.pub` files, lists them in the tray menu
 by filename and comment, and copies the selected key to your clipboard.

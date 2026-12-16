@@ -1,0 +1,28 @@
+{
+  "name": "ssh-key-tray",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "SSH public key manager living in the system tray (Tauri + Vue 3)",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "node -e \"const fs=require('fs');for(const p of ['dist-ui','src-tauri/target'])fs.rmSync(p,{recursive:true,force:true})\"",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:bundle": "tauri build",
+    "tauri:build": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.5",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
