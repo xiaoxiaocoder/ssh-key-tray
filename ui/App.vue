@@ -21,7 +21,6 @@ let unlisteners: UnlistenFn[] = [];
 const tabs: { id: Tab; labelKey: string }[] = [
   { id: "keys", labelKey: "nav.keys" },
   { id: "hosts", labelKey: "nav.hosts" },
-  { id: "settings", labelKey: "nav.settings" },
 ];
 
 const icons: Record<Tab, string> = {
@@ -113,7 +112,17 @@ watch(tab, () => {
       </nav>
 
       <div class="sidebar-foot">
-        <div>SSH Key Tray<span v-if="version"> · v{{ version }}</span></div>
+        <button
+          class="nav-item"
+          :class="{ active: tab === 'settings' }"
+          @click="tab = 'settings'"
+        >
+          <span v-html="icons.settings" />
+          <span>{{ t("nav.settings") }}</span>
+          <span class="app-meta" :title="`SSH Key Tray v${version}`">
+            SSH Key Tray<span v-if="version"> · v{{ version }}</span>
+          </span>
+        </button>
       </div>
     </aside>
 
