@@ -4,8 +4,8 @@
 托盘常驻、一键复制公钥、生成密钥、按主机绑定私钥这些能力全部保留，界面从系统菜单
 换成了真正的窗口，体积和启动速度也明显更好。
 
-旧的 Python 代码仍在 `src/ssh_key_tray/`、`scripts/`、`pyproject.toml` 里，可以继续运行，
-确认新版本没问题后整删即可。
+1.x 的 Python 代码已在 2.0.0 中整体删除（`src/`、`tests/`、`scripts/`、`pyproject.toml`、
+`requirements*.txt`、`run.py` 以及 PyInstaller 流水线），需要时从 git 历史取回。
 
 ## 目录结构
 
@@ -34,7 +34,7 @@
 │       ├── paths.rs         # 主目录、ssh 目录、打开文件夹
 │       ├── i18n.rs          # 托盘与后端错误的双语文案
 │       └── util.rs          # 静默执行外部命令
-└── src/ssh_key_tray/        # 旧 Python 实现（1.x，保留作参考）
+└── .github/workflows/       # ci.yml（前端构建 + fmt/clippy）、tauri.yml（三平台打包）
 ```
 
 ## 开发与构建
@@ -69,7 +69,7 @@ cd src-tauri && npx tauri icon app-icon.png
 ```
 
 推 `v*` tag 会触发 `.github/workflows/tauri.yml`，在 Windows / macOS(arm64+x64) / Linux
-上构建并上传草稿 Release；原来的 Python 打包流程仍在 `build.yml` 里。
+上构建并上传草稿 Release；普通 PR 走 `ci.yml`（前端构建 + `cargo fmt --check` + clippy）。
 
 依赖：Node 18+、Rust 1.77+、Windows 需要 WebView2 运行时（Win11 自带）与 MSVC 工具链，
 生成密钥需要 `ssh-keygen`（Windows 10+ 自带 OpenSSH 客户端）。

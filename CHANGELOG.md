@@ -4,6 +4,36 @@ All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-16
+
+### Changed
+- The app is now a Tauri 2 desktop application: a Rust backend (`src-tauri/`)
+  with a Vue 3 front end (`ui/`) replaces the Python + pystray + Flet build.
+  A real window replaces the tray-only menus, while the tray menu keeps the
+  per-key copy shortcuts.
+- Settings and host mappings are read from the same
+  `~/.ssh_key_tray.json` / `~/.ssh_key_tray_hosts.json` files, so 1.x
+  installations keep working without migration.
+- Launching the app no longer opens a window: it starts silently in the tray,
+  and only one instance runs at a time. Closing the window hides it again.
+- Start-on-boot is available from both the tray menu and the settings panel and
+  shares one preference.
+- CI moved to `.github/workflows/tauri.yml`, which builds Windows (NSIS + MSI),
+  macOS (dmg, arm64 + x64) and Linux (deb + AppImage) bundles.
+
+### Added
+- SHA256 fingerprints for every public key (`ssh-keygen -lf`).
+- Deleting a key pair behind a typed-name confirmation: the private key, the
+  `IdentityFile` entries in `~/.ssh/config` and the app's host mappings are
+  cleaned up together.
+- Window text is selectable, so key names and fingerprints can be copied with
+  Ctrl+C.
+
+### Removed
+- The Python implementation (`src/ssh_key_tray/`, `tests/`, `scripts/`,
+  `pyproject.toml`, `requirements*.txt`, `MANIFEST.in`, `run.py`) and its
+  PyInstaller workflow. The 1.x code remains available in git history.
+
 ## [Unreleased]
 
 ### Fixed
