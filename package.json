@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "node -e \"const fs=require('fs');for(const p of ['dist-ui','src-tauri/target'])fs.rmSync(p,{recursive:true,force:true})\"",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev",
+    "tauri:dev": "node scripts/tauri-dev.mjs",
     "tauri:bundle": "tauri build",
     "tauri:build": "tauri build --no-bundle"
   },

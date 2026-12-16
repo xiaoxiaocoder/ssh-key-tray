@@ -51,6 +51,29 @@ npm run tauri:bundle   # 生成安装包：Windows msi/nsis、macOS dmg、Linux 
 产物位置：`src-tauri/target/release/ssh-key-tray.exe`（macOS/Linux 同名二进制），
 安装包在 `src-tauri/target/release/bundle/`。
 
+### 开发模式使用独立构建目录
+
+`npm run tauri:dev` 会通过 `scripts/tauri-dev.mjs` 把 `CARGO_TARGET_DIR` 指到
+`src-tauri/target/dev-cli`，而不是默认的 `src-tauri/target`。
+
+原因：rust-analyzer 会把 `serde_derive`、`thiserror_impl` 这类过程宏 DLL 映射进
+`rust-analyzer-proc-macro-srv` 进程并一直持有。Windows 下这些文件随即不可写，
+同目录的 `cargo build` 会报：
+
+```
+LINK : fatal error LNK1104: 无法打开文件 "...\target\debug\build\...\*_derive-*.dll"
+```
+
+编辑器开着时手工构建也一样，用同样的方式绕开即可：
+
+```powershell
+$env:CARGO_TARGET_DIR="$PWD\src-tauri\target\dev-cli"
+cargo build --manifest-path src-tauri\Cargo.toml
+```
+
+`tauri:build` / `tauri:bundle` 不受影响，仍然输出到 `src-tauri/target/release`：
+release 的过程宏 DLL 与 debug 的那批不是同一个文件，CI 也依赖默认路径。
+
 `src-tauri/target/` 是 cargo 的编译缓存，会涨到 GB 级别（其中 `release/build/`
 是依赖 `windows` crate 生成的导入库，单个文件近百 MB），但它不打进任何交付物，
 可直接删除；需要回收空间时：
