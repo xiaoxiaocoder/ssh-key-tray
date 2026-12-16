@@ -36,9 +36,12 @@ npm run tauri:build    # release binary used for smoke tests
    platforms and uploads the bundles as workflow artifacts.
 2. Bump the version in `package.json`, `src-tauri/Cargo.toml` and
    `src-tauri/tauri.conf.json` (they must match).
-3. Commit as `chore: release vX.Y.Z`, tag `vX.Y.Z`, push the tag — the
-   `tauri.yml` workflow builds Windows (NSIS + MSI), macOS (dmg, arm64 and x64)
-   and Linux (deb + AppImage) bundles and opens a draft GitHub Release.
+3. Commit as `chore: release vX.Y.Z` and push to `main` — `tauri.yml` builds
+   Windows (NSIS + MSI), macOS (dmg, arm64 and x64) and Linux (deb + AppImage)
+   bundles, and once all four jobs pass a `release` job publishes them as the
+   GitHub Release for the version in `src-tauri/tauri.conf.json`. Pushing a
+   `vX.Y.Z` tag releases that tag instead; either way the installers end up in
+   the Releases list.
 
 ## Reporting bugs
 

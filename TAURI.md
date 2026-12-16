@@ -115,8 +115,9 @@ npm run clean          # 删除 dist-ui/ 与 src-tauri/target/
 cd src-tauri && npx tauri icon app-icon.png
 ```
 
-推 `v*` tag 会触发 `.github/workflows/tauri.yml`，在 Windows / macOS(arm64+x64) / Linux
-上构建并上传草稿 Release；普通 PR 走 `ci.yml`（前端构建 + `cargo fmt --check` + clippy）。
+推 `v*` tag（或把版本号提交到 `main`）会触发 `.github/workflows/tauri.yml`，在
+Windows / macOS(arm64+x64) / Linux 上构建；四个平台全部完成后由一个 `release` job
+汇总安装包，发布到 Releases 列表。普通 PR 走 `ci.yml`（前端构建 + `cargo fmt --check` + clippy）。
 
 依赖：Node 18+、Rust 1.77+、Windows 需要 WebView2 运行时（Win11 自带）与 MSVC 工具链，
 生成密钥需要 `ssh-keygen`（Windows 10+ 自带 OpenSSH 客户端）。

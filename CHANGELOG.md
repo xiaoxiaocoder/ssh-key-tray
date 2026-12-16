@@ -6,6 +6,27 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-16
+
+### Changed
+- Releases are now published once, and they carry every platform's installer.
+  The matrix jobs of `.github/workflows/tauri.yml` only build and upload
+  workflow artifacts; a separate `release` job runs after all of them, gathers
+  the Windows (NSIS + MSI), macOS (dmg, arm64 and x64) and Linux (deb +
+  AppImage) bundles and creates the GitHub Release. Before, each matrix job
+  pushed its own bundles into a shared draft release, which raced with the other
+  platforms and could leave a published release with nothing but the source
+  archives attached.
+- A push to `main` releases the version in `src-tauri/tauri.conf.json` when that
+  tag does not exist yet, so bumping the version and pushing is enough. Pushing
+  a `vX.Y.Z` tag still releases exactly that tag, and a run that finds the
+  installers already attached does nothing.
+
+### Fixed
+- `package-lock.json` had stayed on `2.0.0` while `package.json` moved to
+  `2.0.1`; both now read `2.1.0`, together with `src-tauri/Cargo.toml`,
+  `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
+
 ## [2.0.1] - 2026-12-16
 
 ### Fixed
