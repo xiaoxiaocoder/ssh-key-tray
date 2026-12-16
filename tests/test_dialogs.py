@@ -1,15 +1,18 @@
-"""Tests for dialog threading and Windows-safe window setup.
+"""Tests for dialog threading and Flet window setup.
 
-These tests never open a real Tk window; they lock in the two decisions that
-fix the "window flashes and disappears" bug on Windows:
+The tests never open a real window.  They lock in the two decisions that fix
+the "window flashes and disappears" bug on Windows:
 
-1. each dialog is built/waited on in a dedicated thread (so Tk's event loop
-   is not nested inside pystray's Win32 message loop);
-2. the dialog is never made ``transient`` of the withdrawn root (which makes
-   Windows hide it immediately).
+1. each dialog runs on a dedicated thread (Tk/Flet GUI loops must not nest
+   inside pystray's Win32 message loop);
+2. the native window is centered and stays ``always_on_top`` for its whole
+   lifetime.
 """
 
+import signal
 import threading
+
+import flet as ft
 
 from ssh_key_tray import dialogs
 
@@ -39,7 +42,6 @@ def test_modal_propagates_exception_to_caller():
 
 
 def test_ask_key_options_uses_modal(monkeypatch):
-    """The public dialog must route through the threaded wrapper."""
     calls = []
     monkeypatch.setattr(
         dialogs, "_modal", lambda build: calls.append(build) or "sentinel"
@@ -64,69 +66,107 @@ def test_ask_choice_returns_none_without_items(monkeypatch):
     assert dialogs.ask_choice([], "zh") is None
 
 
-class FakeDialog:
+def test_public_dialogs_return_value_from_flet_runner(monkeypatch):
+    monkeypatch.setattr(dialogs, "_run_flet", lambda _main: {"value": "picked"})
+    assert dialogs.ask_host_mapping(["id_ed25519"], "en") == "picked"
+    assert dialogs.ask_choice(["github.com"], "en") == "picked"
+
+
+def test_signal_patch_applies_only_to_worker_threads():
+    original = signal.getsignal(signal.SIGINT)
+    dialogs._allow_flet_in_worker_threads()
+    result = {}
+
+    def worker():
+        result["value"] = signal.signal(signal.SIGINT, lambda *_a: None)
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    thread.join()
+    assert result["value"] is None
+    signal.signal(signal.SIGINT, original)
+
+
+class FakeWindow:
     def __init__(self):
-        self.calls = []
+        self.on_event = None
 
-    def update_idletasks(self):
-        self.calls.append("update_idletasks")
+    def center(self):
+        pass
 
-    def winfo_width(self):
-        return 300
+    def to_front(self):
+        pass
 
-    def winfo_height(self):
-        return 200
-
-    def winfo_reqwidth(self):
-        return 300
-
-    def winfo_reqheight(self):
-        return 200
-
-    def winfo_screenwidth(self):
-        return 1920
-
-    def winfo_screenheight(self):
-        return 1080
-
-    def geometry(self, value):
-        self.calls.append(("geometry", value))
-
-    def attributes(self, *args):
-        self.calls.append(("attributes", args))
-
-    def after(self, delay, callback):
-        self.calls.append(("after", delay))
-
-    def lift(self):
-        self.calls.append("lift")
-
-    def transient(self, _root):
-        self.calls.append("transient")
-
-    def grab_set(self):
-        self.calls.append("grab_set")
+    def close(self):
+        pass
 
 
-def test_center_never_makes_toplevel_transient():
-    dialog = FakeDialog()
-    dialogs._center(dialog, object())
-    assert "transient" not in dialog.calls
-    assert "lift" in dialog.calls
-    assert any(isinstance(call, tuple) and call[0] == "attributes" for call in dialog.calls)
+class FakePage:
+    def __init__(self):
+        self.window = FakeWindow()
+        self.tasks = []
+
+    def run_task(self, handler):
+        self.tasks.append(handler)
 
 
-def test_center_positions_dialog_at_screen_center():
-    dialog = FakeDialog()
-    dialogs._center(dialog, object())
-    geometry = [call[1] for call in dialog.calls if isinstance(call, tuple) and call[0] == "geometry"]
-    # 1920x1080 screen, 300x200 window -> x=810, y=440.
-    assert geometry == ["300x200+810+440"]
+def test_keygen_dropdown_value_matches_an_option_key(monkeypatch):
+    """Flet's Dropdown.value must be an option key, not its display text."""
+    captured = {}
+
+    def fake_run(main):
+        captured["main"] = main
+        return {}
+
+    monkeypatch.setattr(dialogs, "_run_flet", fake_run)
+
+    class Page(FakePage):
+        def __init__(self):
+            super().__init__()
+            self.controls = []
+
+        def add(self, *controls):
+            self.controls.extend(controls)
+
+        def update(self):
+            pass
+
+    page = Page()
+    assert dialogs.ask_key_options(None, "en") is None
+    captured["main"](page, {}, threading.Event())
+
+    column = page.controls[0]
+    card = column.controls[1]
+    dropdowns = [c for c in card.content.controls if isinstance(c, ft.Dropdown)]
+    assert dropdowns
+    for field in dropdowns:
+        assert field.value in [option.key for option in field.options]
 
 
-def test_center_recenters_after_window_is_mapped():
-    dialog = FakeDialog()
-    dialogs._center(dialog, object())
-    delayed = [call[1] for call in dialog.calls if isinstance(call, tuple) and call[0] == "after"]
-    assert 80 in delayed  # deferred re-center after the WM maps the window
-    assert 600 in delayed  # topmost reset
+def test_setup_window_is_centered_and_always_on_top():
+    page = FakePage()
+    done = threading.Event()
+    dialogs._setup_window(page, "dialog", 460, 590, done)
+
+    assert page.title == "dialog"
+    assert page.window.width == 460
+    assert page.window.height == 590
+    assert page.window.always_on_top is True
+    assert page.window.resizable is False
+    assert [handler.__name__ for handler in page.tasks] == ["center", "to_front"]
+    assert page.bgcolor == "#F4F6FB"
+    assert page.theme_mode == ft.ThemeMode.LIGHT
+
+    class Event:
+        type = ft.WindowEventType.CLOSE
+
+    assert not done.is_set()
+    page.window.on_event(Event())
+    assert done.is_set()
+
+    class OtherEvent:
+        type = ft.WindowEventType.FOCUS
+
+    done.clear()
+    page.window.on_event(OtherEvent())
+    assert not done.is_set()

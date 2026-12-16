@@ -1,7 +1,7 @@
 # SSH Key Tray
 
 [![Build](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 A tiny system-tray application that gives you one-click access to your SSH
@@ -15,10 +15,12 @@ by filename and comment, and copies the selected key to your clipboard.
 - Click any key to copy its full contents to the clipboard.
 - Clipboard works via `pyperclip` with a `tkinter` fallback.
 - **Generate keys** from the tray: choose Ed25519 / RSA / ECDSA, bit length,
-  comment, passphrase and filename in a dialog; `ssh-keygen` does the work.
-- **Hosts & keys**: select a private key for a domain / IP / alias. The app
-  writes `IdentityFile` into `~/.ssh/config` (keeping a backup) and copies that
-  host's public key to the clipboard. Hosts come from `~/.ssh/config` plus an
+  comment, passphrase and filename in a modern, always-on-top Flet dialog;
+  `ssh-keygen` does the work.
+- **Hosts & keys**: select a private key for a domain / IP / alias. Both
+  **Add host mapping...** and clicking a key write `IdentityFile` **and**
+  `IdentitiesOnly yes` into `~/.ssh/config` (keeping a backup), so `git push`
+  uses exactly that private key. Hosts come from `~/.ssh/config` plus an
   optional `~/.ssh_key_tray_hosts.json` mapping you can edit from the menu.
 - Cross-platform: Windows, macOS and Linux.
 - Tray icon is generated in memory — no external image assets required.
@@ -42,7 +44,7 @@ and run the binary:
 
 ### From source
 
-Requires Python 3.9 or newer.
+Requires Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/xiaoxiaocoder/ssh-key-tray.git
@@ -76,9 +78,19 @@ Once started, an icon appears in your system tray. Click it to:
   in `~/.ssh/config` (a `.ssh-key-tray.bak` backup is kept) and copies its
   public key to the clipboard — handy for pasting into a server's
   `authorized_keys`. Use **Add host mapping...** to bind a domain/IP/alias to
-  a private key (stored in `~/.ssh_key_tray_hosts.json`), and
-  **Remove host mapping...** to undo it. Config-derived hosts cannot be
-  removed here; edit `~/.ssh/config` for those.
+  a private key (stored in `~/.ssh_key_tray_hosts.json` **and** applied to
+  `~/.ssh/config` immediately), and **Remove host mapping...** to undo it.
+  Config-derived hosts cannot be removed here; edit `~/.ssh/config` for those.
+
+  `IdentityFile` alone is a hint — ssh may still offer other keys from
+  ssh-agent. The app therefore also writes `IdentitiesOnly yes`, which forces
+  ssh (and thus `git push`) to use only the selected key. The git remote must
+  use that host name, e.g. `git@github.com:owner/repo.git` for `github.com`.
+  Verify the effective configuration with:
+
+  ```bash
+  ssh -G github.com | grep -E '^(identityfile|identitiesonly) '
+  ```
 - **Refresh list** — rescans `~/.ssh` and rebuilds the menu.
 - **Open .ssh folder** — opens `~/.ssh` in your file manager.
 - **Settings** — hover to reveal:
@@ -112,7 +124,10 @@ ssh-key-tray --ssh-dir /path/to/keys   # scan a custom directory
 
   Other distributions need the equivalent `libappindicator` / GTK typelib
   packages. Alternatively use the source install with a full desktop session
-  so `pystray` can select an available backend.
+  so `pystray` can select an available backend. The Flet dialogs additionally
+  need the GTK/GL libraries required by the bundled Flet desktop client.
+- **First dialog launch** — the bundled Flet client is unpacked once into
+  `~/.flet/client/` (about 100 MB). No network access is required.
 
 ## Development
 
@@ -127,6 +142,12 @@ Build a distributable archive for the current platform:
 python scripts/build.py
 # artifacts land in dist/, named ssh-key-tray-v<version>-<os>-<arch>.<ext>
 ```
+
+The build embeds Flet's desktop client (~43 MB archive on Windows) so the
+dialogs work offline after installation. The client is downloaded once into
+`.build/flet_client/` during the build; CI does this per platform. On first
+launch the app unpacks it into `~/.flet/client/`, so the archive is larger than
+a plain PyInstaller one-file build.
 
 Bump the version (updates `src/ssh_key_tray/__init__.py` and auto-generates the
 `CHANGELOG.md` section from your commits):

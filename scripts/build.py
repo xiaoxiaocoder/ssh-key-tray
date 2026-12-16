@@ -23,9 +23,12 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
 import subprocess
 import sys
 import tarfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -37,6 +40,7 @@ from ssh_key_tray import __version__  # noqa: E402
 from ssh_key_tray.platform_utils import get_platform_tag  # noqa: E402
 
 DIST = ROOT / "dist"
+BUILD_CACHE = ROOT / ".build" / "flet_client"
 DOC_FILES = ("README.md", "README.zh-CN.md", "CHANGELOG.md", "LICENSE")
 
 
@@ -49,9 +53,11 @@ def _check_dependencies() -> None:
     """
     try:
         import PyInstaller  # noqa: F401
-    except ImportError:
+        import flet  # noqa: F401
+        import flet_desktop  # noqa: F401
+    except ImportError as exc:
         print(
-            "错误：当前 Python 解释器缺少 PyInstaller，无法打包。\n"
+            f"错误：当前 Python 解释器缺少打包依赖（{exc.name}）。\n"
             f"  解释器: {sys.executable}\n"
             "请先安装项目开发依赖，例如：\n"
             f'  "{sys.executable}" -m pip install -e ".[dev]"\n'
@@ -59,6 +65,59 @@ def _check_dependencies() -> None:
             file=sys.stderr,
         )
         raise SystemExit(1) from None
+
+
+def _flet_client_archive() -> Path:
+    """Download (once) the platform Flet desktop client for offline use.
+
+    ``flet_desktop`` looks for this archive inside its package at runtime and
+    extracts it to ``~/.flet/client`` on first launch.  Bundling it means the
+    shipped exe never needs network access to show a dialog.
+    """
+    import flet_desktop
+
+    artifact = flet_desktop.get_artifact_filename()
+    target = BUILD_CACHE / artifact
+    if target.is_file() and target.stat().st_size > 0:
+        print(f"Flet client cached: {target}")
+        return target
+
+    version = flet_desktop.version.version
+    default_url = f"https://github.com/flet-dev/flet/releases/download/v{version}/{artifact}"
+    # FLET_CLIENT_URL is also understood by flet_desktop itself; useful when
+    # GitHub assets are slow or a corporate mirror is required.
+    url = os.environ.get("FLET_CLIENT_URL") or default_url
+    print(f"Downloading Flet desktop client ({artifact}) ...", flush=True)
+    BUILD_CACHE.mkdir(parents=True, exist_ok=True)
+    temp = target.with_suffix(target.suffix + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=300) as response, temp.open("wb") as out:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+        temp.replace(target)
+    except Exception as exc:
+        temp.unlink(missing_ok=True)
+        print(f"错误：无法下载 Flet 桌面客户端：{exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    return target
+
+
+def _flet_client_fingerprint(archive: Path) -> Path:
+    """Precompute the sidecar Flet uses to name its extracted-client cache.
+
+    Without it, ``flet_desktop`` hashes the ~43 MB archive on every cold start
+    of the one-file binary.
+    """
+    digest = hashlib.sha256()
+    with archive.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    sidecar = archive.with_name(archive.name + ".sha256")
+    sidecar.write_text(f"{digest.hexdigest()} {archive.stat().st_size}\n", encoding="ascii")
+    return sidecar
 
 
 def _check_output_unlocked(basename: str) -> None:
@@ -106,7 +165,7 @@ def _hidden_imports() -> list[str]:
     imports = [
         "pystray", "pyperclip", "PIL", "PIL.Image", "PIL.ImageDraw",
         # dialogs.py imports these lazily; make sure PyInstaller includes them.
-        "tkinter", "tkinter.ttk", "tkinter.messagebox",
+        "flet", "flet_desktop",
     ]
     if sys.platform == "win32":
         imports.append("pystray._win32")
@@ -117,7 +176,7 @@ def _hidden_imports() -> list[str]:
     return imports
 
 
-def build_binary(basename: str, debug: bool) -> None:
+def build_binary(basename: str, debug: bool, flet_archive: Path, fingerprint: Path) -> None:
     """Invoke PyInstaller to create the platform binary / bundle."""
     command = [
         sys.executable,
@@ -138,6 +197,11 @@ def build_binary(basename: str, debug: bool) -> None:
         command.append("--windowed")
     for module in _hidden_imports():
         command += ["--hidden-import", module]
+    # Flet is a dataclass-heavy package with runtime data files; collect it all.
+    command += ["--collect-all", "flet", "--collect-all", "flet_desktop"]
+    # flet_desktop finds this archive next to its package and unpacks it once.
+    command += ["--add-data", f"{flet_archive}{os.pathsep}flet_desktop/app"]
+    command += ["--add-data", f"{fingerprint}{os.pathsep}flet_desktop/app"]
     command.append(str(ROOT / "scripts" / "entrypoint.py"))
     _run(command)
 
@@ -192,7 +256,9 @@ def main() -> int:
     basename = f"ssh-key-tray-v{__version__}-{tag}"
     print(f"Building {basename} ...")
     _check_output_unlocked(basename)
-    build_binary(basename, args.debug)
+    flet_archive = _flet_client_archive()
+    fingerprint = _flet_client_fingerprint(flet_archive)
+    build_binary(basename, args.debug, flet_archive, fingerprint)
     archive = package(basename)
     print(f"Artifact: {archive}")
     return 0

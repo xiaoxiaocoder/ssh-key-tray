@@ -179,6 +179,57 @@ def public_key_for(private_path: os.PathLike | str) -> str:
     return os.fspath(path if path.suffix == ".pub" else Path(str(path) + ".pub"))
 
 
+def _format_identity_path(key_path: str) -> str:
+    """Format a private-key path the way OpenSSH expects it.
+
+    OpenSSH accepts forward slashes on Windows and treats backslashes in
+    config values unpredictably, so normalize them.  Quote paths containing
+    spaces (common under ``C:\\Users\\...``) because ssh_config splits on
+    whitespace.
+    """
+    normalized = expand_path(key_path).replace("\\", "/")
+    return f'"{normalized}"' if " " in normalized else normalized
+
+
+def _ensure_identity_lines(lines: list[str], start: int, end: int, key_path: str) -> None:
+    """Set IdentityFile (and IdentitiesOnly) inside an existing Host block.
+
+    ``IdentitiesOnly yes`` is essential: without it ssh may still offer other
+    keys from ssh-agent or the default set, which can make git push fail with
+    "too many authentication failures" or use the wrong key.
+    """
+    indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())] + "    "
+    identity_line = f"{indent}IdentityFile {_format_identity_path(key_path)}"
+    only_line = f"{indent}IdentitiesOnly yes"
+
+    body = lines[start + 1 : end]
+    new_body: list[str] = []
+    identity_done = False
+    only_done = False
+    for line in body:
+        stripped = line.strip().lower()
+        if stripped.startswith("identityfile "):
+            # Keep exactly one IdentityFile: extra ones would also be offered
+            # by ssh (even with IdentitiesOnly) and can cause "too many
+            # authentication failures" or select a different key than chosen.
+            if not identity_done:
+                new_body.append(identity_line)
+                identity_done = True
+            continue
+        if stripped.startswith("identitiesonly "):
+            if not only_done:
+                new_body.append(only_line)
+                only_done = True
+            continue
+        new_body.append(line)
+
+    if not identity_done:
+        new_body.insert(0, identity_line)
+    if not only_done:
+        new_body.insert(new_body.index(identity_line) + 1, only_line)
+    lines[start + 1 : end] = new_body
+
+
 def _update_config_text(text: str, host: str, key_path: str) -> str:
     """Return config text with IdentityFile set for *host*.
 
@@ -192,14 +243,7 @@ def _update_config_text(text: str, host: str, key_path: str) -> str:
     for start, end, patterns in blocks:
         concrete = [p for p in patterns if "*" not in p and "?" not in p]
         if any(_pattern_matches(pattern, host) for pattern in concrete):
-            indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
-            identity_line = f"{indent}    IdentityFile {key_path}"
-            for index in range(start + 1, end):
-                if lines[index].strip().lower().startswith("identityfile "):
-                    lines[index] = identity_line
-                    break
-            else:
-                lines.insert(start + 1, identity_line)
+            _ensure_identity_lines(lines, start, end, key_path)
             return "\n".join(lines).rstrip() + "\n"
 
         if wildcard_insert_at is None and any(
@@ -207,7 +251,12 @@ def _update_config_text(text: str, host: str, key_path: str) -> str:
         ) and any(_pattern_matches(pattern, host) for pattern in patterns):
             wildcard_insert_at = start
 
-    new_block = [f"Host {host}", f"    IdentityFile {key_path}", ""]
+    new_block = [
+        f"Host {host}",
+        f"    IdentityFile {_format_identity_path(key_path)}",
+        "    IdentitiesOnly yes",
+        "",
+    ]
     if wildcard_insert_at is not None:
         lines[wildcard_insert_at:wildcard_insert_at] = new_block
     else:
@@ -217,12 +266,57 @@ def _update_config_text(text: str, host: str, key_path: str) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def remove_identity_file(
+    host: str,
+    ssh_dir: os.PathLike | str | None = None,
+) -> Tuple[bool, str]:
+    """Remove our ``IdentityFile``/``IdentitiesOnly`` directives for *host*."""
+    target = config_path(ssh_dir)
+    if not target.exists():
+        return True, ""
+    try:
+        original = target.read_text(encoding="utf-8", errors="ignore")
+        lines = original.splitlines()
+        changed = False
+        for start, end, patterns in reversed(_split_blocks(original)):
+            concrete = [p for p in patterns if "*" not in p and "?" not in p]
+            if not any(_pattern_matches(pattern, host) for pattern in concrete):
+                continue
+            kept = [
+                line for line in lines[start + 1 : end]
+                if not (
+                    line.strip().lower().startswith("identityfile ")
+                    or line.strip().lower().startswith("identitiesonly ")
+                )
+            ]
+            if len(kept) != end - start - 1:
+                lines[start + 1 : end] = kept
+                changed = True
+        if not changed:
+            return True, ""
+        updated = "\n".join(lines).rstrip() + "\n"
+        target.with_name(target.name + BACKUP_SUFFIX).write_text(original, encoding="utf-8")
+        temp = target.with_name(target.name + ".ssh-key-tray.tmp")
+        temp.write_text(updated, encoding="utf-8")
+        os.replace(temp, target)
+        if os.name != "nt":
+            target.chmod(0o600)
+        return True, ""
+    except Exception as exc:
+        return False, f"Cannot update SSH config: {exc}"
+
+
 def set_identity_file(
     host: str,
     key_path: str,
     ssh_dir: os.PathLike | str | None = None,
 ) -> Tuple[bool, str]:
-    """Write ``IdentityFile`` for *host*; keep a backup of the original config."""
+    """Write ``IdentityFile`` + ``IdentitiesOnly yes`` for *host*.
+
+    A backup of the original config is kept first.  ``IdentitiesOnly yes``
+    makes ssh (and therefore git push) use only the selected private key
+    instead of trying every agent/default identity for that host.
+    """
     if not re.match(r"^[A-Za-z0-9._:-]+$", host.strip()):
         return False, "Invalid host"
     target = config_path(ssh_dir)

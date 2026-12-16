@@ -199,12 +199,21 @@ def make_add_host_handler(
         if choice is None:
             return
         host, filename = choice
-        ok, error = hosts.add_mapping(host, str(directory / filename), _mapping_path(directory))
+        private_key = str(directory / filename)
+        # Adding a host must actually configure SSH.  Writing only the JSON
+        # mapping left ~/.ssh/config untouched, so `git push` never picked up
+        # the selected key until the user additionally clicked a key in the
+        # host submenu — which is not what "add host mapping" promises.
+        config_ok, config_error = hosts.set_identity_file(host, private_key, directory)
+        ok, error = hosts.add_mapping(host, private_key, _mapping_path(directory))
         if ok:
             # Rebuild first: only report success once the new menu is actually
             # installed, otherwise a rebuild error would show a false success.
             icon.menu = build_menu(directory)
-            _notify(t("host_added", language, host=host))
+            if config_ok:
+                _notify(t("host_added", language, host=host))
+            else:
+                _notify(t("host_identity_failed", language, host=host, error=config_error))
         else:
             _notify(t("host_add_failed", language, error=error))
 
@@ -236,6 +245,7 @@ def make_remove_host_handler(
             return
         ok, error = hosts.remove_mapping(chosen, _mapping_path(directory))
         if ok:
+            hosts.remove_identity_file(chosen, directory)
             icon.menu = build_menu(directory)
             _notify(t("host_removed", language, host=chosen))
         else:

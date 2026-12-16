@@ -11,17 +11,31 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save successfully but never showed up in the "Hosts & keys" menu. pystray
   requires `checked` to be a callable; a raw boolean raised `ValueError` and
   left the menu stale. Menus are now rebuilt before success is reported.
-- Dialogs (generate key / add-remove host mapping) no longer flash and close
-  instantly on Windows: Tk now runs on its own thread instead of nested inside
-  pystray's Win32 message loop, and the window is no longer made transient of
-  a withdrawn root.
-- Dialogs are now centered on screen (with a deferred re-center after the
-  window manager maps them) instead of appearing in the top-left corner.
+- Flet dialogs now show the default key type on open: `Dropdown.value` must
+  match an option key, not its display text. Setup errors also close the
+  window instead of leaving a blank always-on-top window behind.
+- "Add host mapping" now actually configures SSH: it writes `IdentityFile`
+  **and** `IdentitiesOnly yes` into `~/.ssh/config`, so `git push` uses the
+  selected private key. Previously only a JSON mapping was saved and the
+  config stayed untouched until a key was clicked manually. Removing a host
+  mapping also removes the directives.
+- Dialogs no longer flash at the top-left corner before jumping to the
+  centre: they are now Flet native windows that are centered and set
+  `always_on_top` for their whole lifetime, and they still run on a dedicated
+  thread instead of nested inside pystray's Win32 message loop.
 
 ### Changed
+- Minimum Python version is now 3.10 (Flet's desktop client requires it);
+  the CI test matrix covers 3.10 and 3.13.
+- Dialogs are redesigned with Flet (cards, typography, inline validation and
+  consistent spacing). Packaging embeds the Flet desktop client so it works
+  offline; release archives are larger as a result.
 - The key-generation dialog now explains why Ed25519 is fixed at 256 bits
   (equivalent to RSA-3072 and recommended by GitHub), and shows guidance for
   RSA and ECDSA length options.
+- Repository URLs now point to `xiaoxiaocoder`.
+- CHANGELOG and GitHub Release notes are generated automatically from
+  conventional commits.
 
 ### Added
 - Generate SSH key pairs from the tray dialog: Ed25519 / RSA / ECDSA, bit
@@ -33,11 +47,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings submenu with a start-on-boot checkbox (enabled by default) and a
   language switcher (English default, switchable to 中文).
 - Bilingual UI strings and persisted user preferences (`~/.ssh_key_tray.json`).
-
-### Changed
-- Repository URLs now point to `xiaoxiaocoder`.
-- CHANGELOG and GitHub Release notes are generated automatically from
-  conventional commits.
 
 ## [1.0.0] - 2026-12-16
 

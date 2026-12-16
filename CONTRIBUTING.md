@@ -20,7 +20,7 @@ python -m pytest
 
 ## Code style
 
-- Target Python 3.9+; avoid syntax that requires a newer interpreter.
+- Target Python 3.10+; avoid syntax that requires a newer interpreter.
 - Keep GUI-independent logic in `core.py` / `platform_utils.py` so it stays
   unit-testable on headless CI runners.
 - `pystray` imports in `app.py` are intentionally lazy — please keep them that

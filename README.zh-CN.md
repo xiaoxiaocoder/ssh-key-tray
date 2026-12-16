@@ -1,7 +1,7 @@
 # SSH Key Tray
 
 [![Build](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 一个常驻系统托盘的小工具，让你一键访问 SSH 公钥。启动时扫描 `~/.ssh` 下的
@@ -13,10 +13,11 @@
 - 菜单项同时显示文件名和注释，例如 `id_ed25519.pub  (me@laptop)`。
 - 点击任意公钥即可复制完整内容到剪贴板。
 - 剪贴板优先使用 `pyperclip`，失败时回退到 `tkinter`。
-- **生成密钥**：在托盘弹窗中选择 Ed25519 / RSA / ECDSA、密钥长度、注释、密码短语和文件名，
-  由系统 `ssh-keygen` 生成。
-- **主机与私钥**：为域名 / IP / 别名选择对应私钥，自动写入 `~/.ssh/config` 的 `IdentityFile`
-  （保留备份）并复制该主机公钥到剪贴板。主机来源为 `~/.ssh/config` 与可选的
+- **生成密钥**：在现代化、始终置顶的 Flet 弹窗中选择 Ed25519 / RSA / ECDSA、密钥长度、
+  注释、密码短语和文件名，由系统 `ssh-keygen` 生成。
+- **主机与私钥**：为域名 / IP / 别名选择对应私钥。无论是**添加主机映射**还是点击主机下的
+  密钥，都会同时写入 `~/.ssh/config` 的 `IdentityFile` **和** `IdentitiesOnly yes`
+  （保留备份），确保 `git push` 只使用这把私钥。主机来源为 `~/.ssh/config` 与可选的
   `~/.ssh_key_tray_hosts.json` 映射文件，可在菜单中维护后者。
 - 跨平台：Windows、macOS、Linux。
 - 托盘图标由 Pillow 在内存中生成，无需附带图片资源。
@@ -39,7 +40,7 @@
 
 ### 从源码安装
 
-需要 Python 3.9 及以上版本。
+需要 Python 3.10 及以上版本。
 
 ```bash
 git clone https://github.com/xiaoxiaocoder/ssh-key-tray.git
@@ -68,9 +69,17 @@ python run.py
 - **主机与私钥** —— 鼠标划开列出已配置主机，每个主机展开显示 `~/.ssh` 中带 `.pub` 的私钥，
   当前 `IdentityFile` 会有标记。选中某个私钥即把它写入该主机的 `IdentityFile`
   （会保留 `.ssh-key-tray.bak` 备份），并复制其公钥到剪贴板，方便粘贴到服务器
-  `authorized_keys`。**添加主机映射...** 可把域名/IP/别名绑定到某私钥（保存在
-  `~/.ssh_key_tray_hosts.json`），**删除主机映射...** 可撤销；来自 `~/.ssh/config`
-  的主机需自行编辑该文件删除。
+  `authorized_keys`。**添加主机映射...** 可把域名/IP/别名绑定到某私钥（同时保存到
+  `~/.ssh_key_tray_hosts.json` 并立即写入 `~/.ssh/config`），**删除主机映射...** 可撤销；
+  来自 `~/.ssh/config` 的主机需自行编辑该文件删除。
+
+  仅写 `IdentityFile` 只是提示，ssh 仍可能尝试 ssh-agent 中的其他密钥；因此程序还会写入
+  `IdentitiesOnly yes`，强制 ssh（以及 `git push`）只使用选中的私钥。git 远端必须使用对应
+  主机名，例如 `github.com` 对应 `git@github.com:owner/repo.git`。可用下面命令验证：
+
+  ```bash
+  ssh -G github.com | grep -E '^(identityfile|identitiesonly) '
+  ```
 - **刷新列表** —— 重新扫描 `~/.ssh` 并重建菜单。
 - **打开 .ssh 目录** —— 在文件管理器中打开 `~/.ssh`。
 - **设置** —— 鼠标划开可见：
@@ -99,7 +108,10 @@ ssh-key-tray --ssh-dir /path/to/keys   # 扫描自定义目录
   ```
 
   其他发行版需安装对应的 `libappindicator` / GTK typelib 包。若从源码安装且运行完整的
-  桌面会话，`pystray` 也可自动选择可用的后端。
+  桌面会话，`pystray` 也可自动选择可用的后端。Flet 弹窗还需要内嵌客户端所需的 GTK/GL
+  运行库。
+- **首次打开弹窗**：内嵌的 Flet 客户端会解压一次到 `~/.flet/client/`（约 100 MB），
+  全程无需联网。
 
 ## 开发
 
@@ -114,6 +126,10 @@ python -m pytest
 python scripts/build.py
 # 产物位于 dist/，命名为 ssh-key-tray-v<version>-<os>-<arch>.<ext>
 ```
+
+构建时会将 Flet 桌面客户端（Windows 约 43 MB 压缩包）嵌入产物，确保安装后弹窗无需联网。
+客户端只在构建阶段下载一次到 `.build/flet_client/`，CI 会按平台分别下载；首次运行时
+程序会解压到 `~/.flet/client/`，因此压缩包体积会比普通 PyInstaller 单文件更大。
 
 升级版本号（更新 `src/ssh_key_tray/__init__.py`，并根据 git 提交自动生成
 `CHANGELOG.md` 对应版本的内容）：

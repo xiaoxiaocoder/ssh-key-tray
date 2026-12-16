@@ -7,7 +7,7 @@ name = "ssh-key-tray"
 dynamic = ["version"]
 description = "A tiny system-tray manager for your SSH public keys"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "ssh-key-tray contributors" }]
@@ -22,7 +22,6 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -33,6 +32,9 @@ dependencies = [
     "pystray>=0.19",
     "Pillow>=9.0",
     "pyperclip>=1.8",
+    # flet-desktop pins an exact matching flet version, so keep them aligned.
+    "flet==1.1.4",
+    "flet-desktop==1.1.4",
 ]
 
 [project.optional-dependencies]

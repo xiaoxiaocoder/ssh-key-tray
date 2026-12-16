@@ -69,6 +69,55 @@ def test_set_identity_file_appends_new_host(config_file, monkeypatch):
     assert "Host new.example.com\n    IdentityFile /keys/new" in text
 
 
+def test_set_identity_file_adds_identities_only(config_file, monkeypatch):
+    """git push must use only the selected key, not every agent identity."""
+    monkeypatch.setattr(hosts.os.path, "expanduser", lambda value: value.replace("~", "/home/u"))
+    ok, error = hosts.set_identity_file("server", "/keys/new", config_file.parent)
+    assert ok, error
+    text = config_file.read_text(encoding="utf-8")
+    assert "IdentityFile /keys/new" in text
+    assert "IdentitiesOnly yes" in text
+    assert text.count("IdentityFile ~/.ssh/id_rsa") == 0
+
+
+def test_set_identity_file_collapses_duplicate_identities(tmp_path):
+    """Only the chosen key may be offered, even if config listed several."""
+    config = tmp_path / "config"
+    config.write_text(
+        "Host github.com\n"
+        "    IdentityFile /keys/old_a\n"
+        "    IdentityFile /keys/old_b\n"
+        "    IdentitiesOnly no\n",
+        encoding="utf-8",
+    )
+    ok, error = hosts.set_identity_file("github.com", "/keys/chosen", tmp_path)
+    assert ok, error
+    text = config.read_text(encoding="utf-8")
+    assert text.count("IdentityFile") == 1
+    assert "IdentityFile /keys/chosen" in text
+    assert text.count("IdentitiesOnly") == 1
+    assert "IdentitiesOnly yes" in text
+
+
+def test_set_identity_file_normalizes_windows_path(tmp_path):
+    ok, error = hosts.set_identity_file(
+        "github.com", r"C:\Users\ZAWM\.ssh\id_ed25519", tmp_path
+    )
+    assert ok, error
+    text = (tmp_path / "config").read_text(encoding="utf-8")
+    assert "IdentityFile C:/Users/ZAWM/.ssh/id_ed25519" in text
+    assert "IdentitiesOnly yes" in text
+
+
+def test_remove_identity_file(tmp_path):
+    hosts.set_identity_file("github.com", "/keys/id_ed25519", tmp_path)
+    ok, error = hosts.remove_identity_file("github.com", tmp_path)
+    assert ok, error
+    text = (tmp_path / "config").read_text(encoding="utf-8")
+    assert "IdentityFile" not in text
+    assert "IdentitiesOnly" not in text
+
+
 def test_set_identity_file_rejects_invalid_host(config_file):
     ok, error = hosts.set_identity_file("bad host; rm", "/keys/x", config_file.parent)
     assert not ok and "Invalid host" in error
