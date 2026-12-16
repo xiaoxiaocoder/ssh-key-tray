@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Bump the project version and add a CHANGELOG stub.
+"""Bump the project version and auto-generate its CHANGELOG section from git.
 
 The version lives in exactly one place -- ``src/ssh_key_tray/__init__.py``.
 Both ``pyproject.toml`` and the build script read it from there.
@@ -20,10 +20,13 @@ import sys
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changelog  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 VERSION_FILE = ROOT / "src" / "ssh_key_tray" / "__init__.py"
 CHANGELOG = ROOT / "CHANGELOG.md"
-REPO_URL = "https://github.com/yourname/ssh-key-tray"
+REPO_URL = "https://github.com/xiaoxiaocoder/ssh-key-tray"
 
 
 def current_version() -> str:
@@ -67,10 +70,13 @@ def update_changelog(old: str, new: str) -> None:
     if not CHANGELOG.is_file():
         return
     text = CHANGELOG.read_text(encoding="utf-8")
-    stamp = f"## [{new}] - {date.today().isoformat()}\n\n### Added\n- \n\n### Changed\n- \n\n### Fixed\n- \n"
+    # Auto-generate the section from commits since the previous tag. The old
+    # version tag is the natural boundary even before the new tag is created.
+    since = f"v{old}" if changelog._git("rev-parse", f"v{old}^{{commit}}") else None
+    section = changelog.changelog_section(new, date.today().isoformat(), since=since)
     marker = "## [Unreleased]"
     if marker in text:
-        text = text.replace(marker, f"## [Unreleased]\n\n{stamp}", 1)
+        text = text.replace(marker, f"## [Unreleased]\n\n{section.rstrip()}\n", 1)
     else:
         lines = text.splitlines(keepends=True)
         insert_at = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))

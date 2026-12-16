@@ -1,15 +1,12 @@
 # SSH Key Tray
 
-[![Build](https://github.com/yourname/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/yourname/ssh-key-tray/actions/workflows/build.yml)
+[![Build](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 A tiny system-tray application that gives you one-click access to your SSH
 public keys. It scans `~/.ssh` for `*.pub` files, lists them in the tray menu
 by filename and comment, and copies the selected key to your clipboard.
-
-> **Note for maintainers:** replace `yourname` in the badge and
-> `[project.urls]` links with your GitHub username before publishing.
 
 ## Features
 
@@ -26,7 +23,7 @@ by filename and comment, and copies the selected key to your clipboard.
 ### From a release (recommended)
 
 Download the archive for your OS and architecture from the
-[Releases](https://github.com/yourname/ssh-key-tray/releases) page, extract it,
+[Releases](https://github.com/xiaoxiaocoder/ssh-key-tray/releases) page, extract it,
 and run the binary:
 
 | Platform | Archive | Binary |
@@ -42,7 +39,7 @@ and run the binary:
 Requires Python 3.9 or newer.
 
 ```bash
-git clone https://github.com/yourname/ssh-key-tray.git
+git clone https://github.com/xiaoxiaocoder/ssh-key-tray.git
 cd ssh-key-tray
 python -m pip install -e ".[dev]"
 ssh-key-tray          # or: python -m ssh_key_tray
@@ -59,11 +56,18 @@ python run.py
 Once started, an icon appears in your system tray. Click it to:
 
 - **Select a key** — copies the full public key to the clipboard.
-- **刷新列表 (Refresh)** — rescans `~/.ssh` and rebuilds the menu.
-- **打开 .ssh 目录 (Open .ssh folder)** — opens `~/.ssh` in your file manager.
-- **退出 (Quit)** — stops the application.
+- **Refresh list** — rescans `~/.ssh` and rebuilds the menu.
+- **Open .ssh folder** — opens `~/.ssh` in your file manager.
+- **Settings** — hover to reveal:
+  - **Start on boot** — a checkbox (enabled by default) that registers the app
+    to launch at login. On Windows it writes the user `Run` registry key; on
+    macOS a LaunchAgent plist; on Linux a freedesktop autostart `.desktop` file.
+  - **Language** — switch between English (default) and 中文. The menu updates
+    immediately and the choice is remembered.
+- **Quit** — stops the application.
 
-A desktop notification confirms each copy operation.
+Preferences are stored in `~/.ssh_key_tray.json`. A desktop notification
+confirms copy and settings changes.
 
 Optional CLI flags:
 
@@ -101,7 +105,8 @@ python scripts/build.py
 # artifacts land in dist/, named ssh-key-tray-v<version>-<os>-<arch>.<ext>
 ```
 
-Bump the version (updates `src/ssh_key_tray/__init__.py` and `CHANGELOG.md`):
+Bump the version (updates `src/ssh_key_tray/__init__.py` and auto-generates the
+`CHANGELOG.md` section from your commits):
 
 ```bash
 python scripts/bump_version.py patch     # or minor / major / 1.2.3
@@ -109,16 +114,30 @@ git add -A && git commit -m "chore: bump version"
 git tag v1.0.1 && git push --follow-tags
 ```
 
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit
+messages so the generated changelog and release notes are categorized
+correctly:
+
+| Prefix | Section in changelog / release notes |
+| --- | --- |
+| `feat:` | 新增 (Added) |
+| `fix:` | 修复 (Fixed) |
+| `perf:`, `refactor:` | 优化 (Improved) |
+| `docs:` | 文档 (Docs) |
+| `chore:`, `ci:`, `test:` ... | 其他 (Other, omitted from release notes) |
+
 Pushing a `v*` tag triggers the GitHub Actions matrix build, which runs the
-tests on Windows/macOS/Linux and attaches the archives to a GitHub Release.
+tests on Windows/macOS/Linux, generates categorized release notes from the git
+history, and attaches the archives to a GitHub Release.
 
 ## Project layout
 
 ```
 .
-├── src/ssh_key_tray/      # application package (core, icons, app, cli)
+├── src/ssh_key_tray/      # application package (core, icons, app, cli,
+│                          #   settings, i18n, platform_utils)
 ├── tests/                 # pytest suite (headless-friendly)
-├── scripts/               # build.py, bump_version.py
+├── scripts/               # build.py, bump_version.py, changelog.py
 ├── .github/workflows/     # CI + matrix build/release
 ├── run.py                 # convenience launcher from a source checkout
 └── pyproject.toml         # metadata, dependencies, version, entry point

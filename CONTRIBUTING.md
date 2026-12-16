@@ -2,14 +2,12 @@
 
 Thanks for helping improve SSH Key Tray.
 
-## Before publishing a fork
+## Forks
 
-The repository contains a few intentional placeholders:
-
-- `yourname` in `README.md`, `README.zh-CN.md`, badge URLs, `pyproject.toml`
-  `[project.urls]`, and `CHANGELOG.md` compare links. Replace them with your
-  GitHub username/organization.
-- The author field in `pyproject.toml`.
+If you fork this project, update the repository URLs (`xiaoxiaocoder` in
+`README.md`, `README.zh-CN.md`, `pyproject.toml` `[project.urls]`,
+`CHANGELOG.md` compare links and `scripts/bump_version.py`) to point at your
+fork before publishing.
 
 ## Development setup
 

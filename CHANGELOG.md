@@ -6,6 +6,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Settings submenu with a start-on-boot checkbox (enabled by default) and a
+  language switcher (English default, switchable to 中文).
+- Bilingual UI strings and persisted user preferences (`~/.ssh_key_tray.json`).
+
+### Changed
+- Repository URLs now point to `xiaoxiaocoder`.
+- CHANGELOG and GitHub Release notes are generated automatically from
+  conventional commits.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added
@@ -25,5 +35,5 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ``xdg-open`` / ``open`` are invoked without a shell, so paths with spaces
   are handled safely.
 
-[Unreleased]: https://github.com/yourname/ssh-key-tray/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/yourname/ssh-key-tray/releases/tag/v1.0.0
+[Unreleased]: https://github.com/xiaoxiaocoder/ssh-key-tray/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v1.0.0

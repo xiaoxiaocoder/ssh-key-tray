@@ -43,10 +43,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourname/ssh-key-tray"
-Repository = "https://github.com/yourname/ssh-key-tray"
-Issues = "https://github.com/yourname/ssh-key-tray/issues"
-Changelog = "https://github.com/yourname/ssh-key-tray/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/xiaoxiaocoder/ssh-key-tray"
+Repository = "https://github.com/xiaoxiaocoder/ssh-key-tray"
+Issues = "https://github.com/xiaoxiaocoder/ssh-key-tray/issues"
+Changelog = "https://github.com/xiaoxiaocoder/ssh-key-tray/blob/main/CHANGELOG.md"
 
 [project.scripts]
 ssh-key-tray = "ssh_key_tray.cli:main"

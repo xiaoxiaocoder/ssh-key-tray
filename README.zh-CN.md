@@ -1,14 +1,11 @@
 # SSH Key Tray
 
-[![Build](https://github.com/yourname/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/yourname/ssh-key-tray/actions/workflows/build.yml)
+[![Build](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml/badge.svg)](https://github.com/xiaoxiaocoder/ssh-key-tray/actions/workflows/build.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 一个常驻系统托盘的小工具，让你一键访问 SSH 公钥。启动时扫描 `~/.ssh` 下的
 `*.pub` 文件，在托盘菜单中按「文件名 + 注释」列出，点击即可将完整公钥复制到剪贴板。
-
-> **维护者提示：** 发布前请把徽章及 `[project.urls]` 中的 `yourname`
-> 替换为你的 GitHub 用户名。
 
 ## 功能
 
@@ -24,7 +21,7 @@
 
 ### 从 Release 安装（推荐）
 
-到 [Releases](https://github.com/yourname/ssh-key-tray/releases) 页面下载对应
+到 [Releases](https://github.com/xiaoxiaocoder/ssh-key-tray/releases) 页面下载对应
 系统和架构的压缩包，解压后运行：
 
 | 平台 | 压缩包 | 可执行文件 |
@@ -40,7 +37,7 @@
 需要 Python 3.9 及以上版本。
 
 ```bash
-git clone https://github.com/yourname/ssh-key-tray.git
+git clone https://github.com/xiaoxiaocoder/ssh-key-tray.git
 cd ssh-key-tray
 python -m pip install -e ".[dev]"
 ssh-key-tray          # 或 python -m ssh_key_tray
@@ -59,9 +56,14 @@ python run.py
 - **选择公钥** —— 将完整公钥复制到剪贴板。
 - **刷新列表** —— 重新扫描 `~/.ssh` 并重建菜单。
 - **打开 .ssh 目录** —— 在文件管理器中打开 `~/.ssh`。
+- **设置** —— 鼠标划开可见：
+  - **开机自启** —— 勾选框（默认勾选），将程序注册为登录后自动启动。Windows 写入用户
+    `Run` 注册表项，macOS 写入 LaunchAgent plist，Linux 写入 freedesktop 的 autostart
+    `.desktop` 文件。
+  - **语言** —— 在英文（默认）与中文之间切换，菜单即时更新并记住选择。
 - **退出** —— 停止程序。
 
-每次复制后会弹出系统通知确认。
+偏好设置保存在 `~/.ssh_key_tray.json`。复制和操作设置后会弹出系统通知确认。
 
 可选的命令行参数：
 
@@ -96,7 +98,8 @@ python scripts/build.py
 # 产物位于 dist/，命名为 ssh-key-tray-v<version>-<os>-<arch>.<ext>
 ```
 
-升级版本号（同时更新 `src/ssh_key_tray/__init__.py` 与 `CHANGELOG.md`）：
+升级版本号（更新 `src/ssh_key_tray/__init__.py`，并根据 git 提交自动生成
+`CHANGELOG.md` 对应版本的内容）：
 
 ```bash
 python scripts/bump_version.py patch     # 或 minor / major / 1.2.3
@@ -104,16 +107,28 @@ git add -A && git commit -m "chore: bump version"
 git tag v1.0.1 && git push --follow-tags
 ```
 
+建议使用 [Conventional Commits](https://www.conventionalcommits.org/) 规范编写提交信息，
+这样生成的 changelog 与发版说明才能正确归类：
+
+| 前缀 | 对应分类 |
+| --- | --- |
+| `feat:` | 新增 |
+| `fix:` | 修复 |
+| `perf:`、`refactor:` | 优化 |
+| `docs:` | 文档 |
+| `chore:`、`ci:`、`test:` 等 | 其他（不出现在发版说明中） |
+
 推送 `v*` 标签会触发 GitHub Actions 矩阵构建：在 Windows/macOS/Linux 上运行测试，
-并将构建产物作为附件发布到 GitHub Release。
+根据 git 历史自动生成分类好的发版说明，并将构建产物作为附件发布到 GitHub Release。
 
 ## 项目结构
 
 ```
 .
-├── src/ssh_key_tray/      # 应用包（core、icons、app、cli）
+├── src/ssh_key_tray/      # 应用包（core、icons、app、cli、settings、
+│                          #   i18n、platform_utils）
 ├── tests/                 # pytest 测试（兼容无界面环境）
-├── scripts/               # build.py、bump_version.py
+├── scripts/               # build.py、bump_version.py、changelog.py
 ├── .github/workflows/     # CI 与矩阵构建/发布
 ├── run.py                 # 源码 checkout 的便捷启动脚本
 └── pyproject.toml         # 元数据、依赖、版本、入口点

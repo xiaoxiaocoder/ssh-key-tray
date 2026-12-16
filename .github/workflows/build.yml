@@ -73,6 +73,18 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history + tags are required to diff commits
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate categorized release notes
+        run: python scripts/changelog.py --output release_notes.md
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -86,6 +98,6 @@ jobs:
       - name: Create release and attach artifacts
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release_notes.md
           files: artifacts/*
-          generate_release_notes: true
           fail_on_unmatched_files: true
