@@ -67,13 +67,17 @@ def build_binary(basename: str, debug: bool) -> None:
         "--onefile",
         "--name",
         basename,
+        # Make ``src`` importable during analysis so the absolute import in
+        # scripts/entrypoint.py resolves to the real package.
+        "--paths",
+        str(SRC),
     ]
     if not debug:
         # macOS turns this into a double-clickable .app bundle.
         command.append("--windowed")
     for module in _hidden_imports():
         command += ["--hidden-import", module]
-    command.append(str(SRC / "ssh_key_tray" / "__main__.py"))
+    command.append(str(ROOT / "scripts" / "entrypoint.py"))
     _run(command)
 
 
