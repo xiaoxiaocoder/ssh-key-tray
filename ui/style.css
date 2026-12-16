@@ -407,6 +407,29 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+/* Key card: the protocol tag owns the top-left corner, the row sits under it. */
+.key-card {
+  padding: 9px 15px 0;
+}
+
+.key-card .row {
+  padding: 5px 0 12px;
+}
+
+.key-tag {
+  display: inline-block;
+  user-select: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .badge-muted {
   background: var(--panel-alt);
   color: var(--muted);

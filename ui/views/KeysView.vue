@@ -21,8 +21,10 @@ const deleteTarget = ref<KeyInfo | null>(null);
 const filtered = computed(() => {
   const query = search.value.trim().toLowerCase();
   if (!query) return keys.value;
+  // keyType is the raw `ssh-ed25519` / `sk-ssh-ed25519@openssh.com` string, the
+  // badge is the short label shown on the card, so both spellings match.
   return keys.value.filter((key) =>
-    [key.name, key.comment, key.fingerprint, key.keyType]
+    [key.name, key.comment, key.fingerprint, key.keyType, badge(key)]
       .join(" ")
       .toLowerCase()
       .includes(query),
@@ -133,10 +135,10 @@ void load();
     <div v-if="filtered.length === 0" class="card empty">{{ t("keys.search") }}</div>
 
     <div class="list">
-      <div v-for="key in filtered" :key="key.path" class="card">
-        <div class="row">
-          <span class="badge">{{ badge(key) }}</span>
+      <div v-for="key in filtered" :key="key.path" class="card key-card">
+        <span class="key-tag">{{ badge(key) }}</span>
 
+        <div class="row">
           <div class="row-main">
             <div class="row-title">{{ key.name }}</div>
             <div class="row-sub">{{ key.comment || t("keys.noComment") }}</div>
