@@ -1,6 +1,6 @@
 [package]
 name = "ssh-key-tray"
-version = "2.0.0"
+version = "2.0.1"
 description = "SSH public key manager living in the system tray"
 authors = ["ssh-key-tray contributors"]
 license = "MIT"

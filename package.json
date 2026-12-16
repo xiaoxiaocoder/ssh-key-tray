@@ -1,7 +1,7 @@
 {
   "name": "ssh-key-tray",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "description": "SSH public key manager living in the system tray (Tauri + Vue 3)",
   "license": "MIT",

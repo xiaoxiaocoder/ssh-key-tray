@@ -6,6 +6,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-16
+
+### Fixed
+- The Linux CI job failed to build: the helper that adds `CREATE_NO_WINDOW` to
+  every `ssh-keygen` call only mutated its `Command` on Windows, so
+  `clippy -D warnings` reported an unused `mut` binding on the other platforms.
+  Each platform now builds its own `Command`.
+
+### Changed
+- CI actions moved to `actions/checkout@v5` and `actions/setup-node@v5`, which
+  run on Node 24 instead of the deprecated Node 20 runtime.
+
 ## [2.0.0] - 2026-12-16
 
 ### Changed
@@ -128,6 +140,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ``xdg-open`` / ``open`` are invoked without a shell, so paths with spaces
   are handled safely.
 
-[Unreleased]: https://github.com/xiaoxiaocoder/ssh-key-tray/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/xiaoxiaocoder/ssh-key-tray/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v2.0.1
 [2.0.0]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v2.0.0
 [1.0.0]: https://github.com/xiaoxiaocoder/ssh-key-tray/releases/tag/v1.0.0
