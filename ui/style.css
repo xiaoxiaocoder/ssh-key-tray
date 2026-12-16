@@ -13,6 +13,18 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.05);
   --radius: 12px;
   --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+
+  /* One colour per key family, used by the protocol tag on key cards. */
+  --tag-ed25519-bg: #eff6ff;
+  --tag-ed25519-fg: #1d4ed8;
+  --tag-rsa-bg: #ecfdf5;
+  --tag-rsa-fg: #047857;
+  --tag-ecdsa-bg: #f5f3ff;
+  --tag-ecdsa-fg: #6d28d9;
+  --tag-dsa-bg: #fff7ed;
+  --tag-dsa-fg: #c2410c;
+  --tag-other-bg: #f3f4f6;
+  --tag-other-fg: #4b5563;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,6 +40,16 @@
     --accent-soft: #1d2a44;
     --danger: #f87171;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+    --tag-ed25519-bg: #1c2f57;
+    --tag-ed25519-fg: #93c5fd;
+    --tag-rsa-bg: #10312b;
+    --tag-rsa-fg: #6ee7b7;
+    --tag-ecdsa-bg: #2a2350;
+    --tag-ecdsa-fg: #c4b5fd;
+    --tag-dsa-bg: #3a2410;
+    --tag-dsa-fg: #fdba74;
+    --tag-other-bg: #242832;
+    --tag-other-fg: #9aa3b2;
   }
 }
 
@@ -327,6 +349,17 @@ h1 {
   color: var(--muted);
 }
 
+.type-select {
+  min-width: 116px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
@@ -407,27 +440,55 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-/* Key card: the protocol tag owns the top-left corner, the row sits under it. */
+/* Key card: the protocol tag is a corner label hugging the top-left edge. */
 .key-card {
-  padding: 9px 15px 0;
+  position: relative;
+  overflow: hidden;
 }
 
 .key-card .row {
-  padding: 5px 0 12px;
+  padding: 30px 15px 13px;
 }
 
 .key-tag {
-  display: inline-block;
+  position: absolute;
+  top: 0;
+  left: 0;
   user-select: none;
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.5;
-  padding: 1px 6px;
-  border-radius: 5px;
+  padding: 2px 8px 3px;
+  border-radius: 0 0 8px 0;
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.key-tag--ed25519 {
+  background: var(--tag-ed25519-bg);
+  color: var(--tag-ed25519-fg);
+}
+
+.key-tag--rsa {
+  background: var(--tag-rsa-bg);
+  color: var(--tag-rsa-fg);
+}
+
+.key-tag--ecdsa {
+  background: var(--tag-ecdsa-bg);
+  color: var(--tag-ecdsa-fg);
+}
+
+.key-tag--dsa {
+  background: var(--tag-dsa-bg);
+  color: var(--tag-dsa-fg);
+}
+
+.key-tag--other {
+  background: var(--tag-other-bg);
+  color: var(--tag-other-fg);
 }
 
 .badge-muted {

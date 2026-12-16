@@ -24,6 +24,8 @@ const en: Dict = {
 
   "keys.subtitle": "{count} public keys",
   "keys.search": "Search name, comment or fingerprint",
+  "keys.allTypes": "All types",
+  "keys.noMatch": "No matching keys",
   "keys.generate": "Generate key",
   "keys.empty.title": "No public keys yet",
   "keys.empty.hint": "Put a .pub file into {dir}, or generate a new key pair.",
@@ -131,6 +133,8 @@ const zh: Dict = {
 
   "keys.subtitle": "共 {count} 个公钥",
   "keys.search": "搜索文件名、注释或指纹",
+  "keys.allTypes": "全部类型",
+  "keys.noMatch": "没有匹配的公钥",
   "keys.generate": "生成密钥",
   "keys.empty.title": "还没有公钥",
   "keys.empty.hint": "把 .pub 文件放进 {dir}，或直接生成一对新密钥。",
