@@ -9,13 +9,17 @@ use std::process::{Command, Output};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub fn command(program: &str) -> Command {
-    let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(program);
         cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    {
+        Command::new(program)
+    }
 }
 
 pub fn run_captured(program: &str, args: &[String]) -> std::io::Result<Output> {
