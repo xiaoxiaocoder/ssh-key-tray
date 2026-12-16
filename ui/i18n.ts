@@ -119,6 +119,7 @@ const en: Dict = {
   "settings.about": "About",
   "settings.version": "Version",
   "settings.repository": "Open the source repository on GitHub",
+  "settings.quote": "Let the tool handle the repetition — keep your heart for creating.",
 };
 
 const zh: Dict = {
@@ -230,6 +231,7 @@ const zh: Dict = {
   "settings.about": "关于",
   "settings.version": "版本",
   "settings.repository": "在浏览器中打开 GitHub 源码仓库",
+  "settings.quote": "把重复交给工具，把心力留给创造。",
 };
 
 export function t(key: string, vars?: Record<string, string | number>): string {

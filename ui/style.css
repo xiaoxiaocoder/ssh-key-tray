@@ -7,6 +7,7 @@
   --border: #e5e7eb;
   --text: #111827;
   --muted: #6b7280;
+  --quote: #a8aeb9;
   --accent: #2563eb;
   --accent-soft: #eff6ff;
   --danger: #dc2626;
@@ -36,6 +37,7 @@
     --border: #262b35;
     --text: #e7eaf0;
     --muted: #9aa3b2;
+    --quote: #767e8d;
     --accent: #60a5fa;
     --accent-soft: #1d2a44;
     --danger: #f87171;
@@ -195,6 +197,35 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: 0.01em;
+}
+
+/* Settings pane fills the viewport height so the closing line can sit at the
+   bottom of the leftover space instead of floating right under the card. */
+.pane-settings {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-quote {
+  margin: auto auto 0;
+  padding-top: 24px;
+  max-width: 620px;
+  font-size: 20px;
+  line-height: 1.75;
+  color: var(--quote);
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.settings-quote::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+  margin: 0 auto 16px;
 }
 
 .main {

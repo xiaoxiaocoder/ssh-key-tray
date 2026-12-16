@@ -150,4 +150,6 @@ void load();
       </div>
     </div>
   </div>
+
+  <p class="settings-quote">{{ t("settings.quote") }}</p>
 </template>

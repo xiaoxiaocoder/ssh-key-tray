@@ -138,7 +138,7 @@ watch(tab, () => {
         <div v-show="tab === 'hosts'">
           <HostsView :reload-token="reloadToken" @changed="onChanged" />
         </div>
-        <div v-show="tab === 'settings'">
+        <div v-show="tab === 'settings'" class="pane-settings">
           <SettingsView :reload-token="reloadToken" @changed="onChanged" />
         </div>
       </div>
