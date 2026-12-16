@@ -3,17 +3,52 @@
 ``tkinter`` is imported lazily inside each function: the rest of the package
 (including the test suite) must stay importable on headless machines.  Every
 dialog returns ``None`` when the user cancels or when no GUI is available.
+
+Threading is important here.  On Windows pystray dispatches menu callbacks
+synchronously from inside its Win32 message loop (``DispatchMessage`` ->
+``WndProc`` -> callback).  Running a modal Tk dialog on that same thread
+nests two event loops, and the dialog gets torn down as soon as the menu
+closes — the "window flashes and disappears" symptom.  Each public dialog
+therefore builds and waits on its Tk root in a dedicated thread via
+:func:`_modal`, keeping Tk's event loop independent of the tray loop.
 """
 
 from __future__ import annotations
 
 import getpass
 import socket
+import threading
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple, TypeVar
 
 from . import keygen
 from .i18n import t
+
+T = TypeVar("T")
+
+
+def _modal(build: Callable[[], T]) -> T:
+    """Run *build* (which creates and waits on a Tk dialog) in its own thread.
+
+    Tk requires the thread that creates a root to also drive its event loop
+    and destroy it; doing all of that inside ``build`` satisfies that rule.
+    Exceptions are re-raised on the caller's thread.
+    """
+    box: List[Tuple[bool, object]] = []
+
+    def worker() -> None:
+        try:
+            box.append((True, build()))
+        except BaseException as exc:  # re-raised below, never swallowed here
+            box.append((False, exc))
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    thread.join()
+    ok, value = box[0]
+    if not ok:
+        raise value  # type: ignore[misc]
+    return value  # type: ignore[return-value]
 
 
 def _make_root():
@@ -27,14 +62,21 @@ def _make_root():
 
 
 def _center(dialog, root) -> None:  # pragma: no cover - cosmetic only
+    """Show and position the dialog.
+
+    Deliberately does **not** call ``transient(root)``: on Windows making a
+    toplevel transient of a *withdrawn* root hides the toplevel immediately.
+    A short-lived topmost flag keeps the window visible above the tray menu.
+    """
     try:
         dialog.update_idletasks()
         width, height = dialog.winfo_width(), dialog.winfo_height()
         x = (dialog.winfo_screenwidth() // 2) - (width // 2)
         y = (dialog.winfo_screenheight() // 2) - (height // 2)
         dialog.geometry(f"+{x}+{y}")
-        dialog.transient(root)
-        dialog.grab_set()
+        dialog.attributes("-topmost", True)
+        dialog.after(600, lambda: dialog.attributes("-topmost", False))
+        dialog.lift()
     except Exception:
         pass
 
@@ -58,6 +100,13 @@ def ask_key_options(
     language: str = "en",
 ) -> Optional[keygen.KeyOptions]:
     """Show the generate-key form; return choices or ``None`` on cancel."""
+    return _modal(lambda: _ask_key_options_impl(ssh_dir, language))
+
+
+def _ask_key_options_impl(
+    ssh_dir: Optional[Path],
+    language: str,
+) -> Optional[keygen.KeyOptions]:
     root, tk = _make_root()
     import tkinter.ttk as ttk
     from tkinter import messagebox
@@ -178,6 +227,14 @@ def ask_host_mapping(
     """
     if not key_names:
         return None
+    return _modal(lambda: _ask_host_mapping_impl(key_names, language, existing_host))
+
+
+def _ask_host_mapping_impl(
+    key_names: List[str],
+    language: str,
+    existing_host: str,
+) -> Optional[Tuple[str, str]]:
     root, tk = _make_root()
     import tkinter.ttk as ttk
     from tkinter import messagebox
@@ -227,6 +284,16 @@ def ask_choice(
     title_key: str = "dialog_remove_host_title",
 ) -> Optional[str]:
     """Generic single-selection dialog, used for removing a host mapping."""
+    if not items:
+        return None
+    return _modal(lambda: _ask_choice_impl(items, language, title_key))
+
+
+def _ask_choice_impl(
+    items: List[str],
+    language: str,
+    title_key: str,
+) -> Optional[str]:
     root, tk = _make_root()
     dlg = tk.Toplevel(root)
     dlg.title(t(title_key, language))

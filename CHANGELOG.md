@@ -6,6 +6,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Dialogs (generate key / add-remove host mapping) no longer flash and close
+  instantly on Windows: Tk now runs on its own thread instead of nested inside
+  pystray's Win32 message loop, and the window is no longer made transient of
+  a withdrawn root.
+
 ### Added
 - Generate SSH key pairs from the tray dialog: Ed25519 / RSA / ECDSA, bit
   length, comment, passphrase and filename (requires system `ssh-keygen`).
