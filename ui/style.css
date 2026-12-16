@@ -496,6 +496,39 @@ textarea:focus-visible {
   user-select: text;
 }
 
+/* GitHub entry pinned to the right of the About row */
+.gh-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.gh-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.gh-link:active {
+  transform: translateY(1px);
+}
+
+.gh-link svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
 .segmented {
   display: flex;
   gap: 6px;

@@ -39,6 +39,7 @@ fn main() {
             commands::set_language,
             commands::set_autostart,
             commands::open_ssh_dir,
+            commands::open_url,
             commands::refresh_all,
             commands::show_window
         ])

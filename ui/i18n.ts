@@ -111,6 +111,7 @@ const en: Dict = {
   "settings.openDir": "Open folder",
   "settings.about": "About",
   "settings.version": "Version",
+  "settings.repository": "Open the source repository on GitHub",
 };
 
 const zh: Dict = {
@@ -214,6 +215,7 @@ const zh: Dict = {
   "settings.openDir": "打开目录",
   "settings.about": "关于",
   "settings.version": "版本",
+  "settings.repository": "在浏览器中打开 GitHub 源码仓库",
 };
 
 export function t(key: string, vars?: Record<string, string | number>): string {

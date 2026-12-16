@@ -4,6 +4,7 @@
 //! Tauri build behaves exactly like the original Python release: existing
 //! `~/.ssh_key_tray.json` / `~/.ssh_key_tray_hosts.json` files keep working.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// `$HOME` on Unix, `%USERPROFILE%` on Windows.
@@ -53,24 +54,27 @@ pub fn ssh_dir() -> PathBuf {
     }
 }
 
-/// Open a folder in the OS file manager.
-pub fn open_in_file_manager(path: &Path) -> Result<(), String> {
+/// Hand a folder or a URL to the OS shell.
+///
+/// On Windows `explorer` performs a shell execute, so a `https://` target
+/// opens in the default browser without a console window flashing up.
+pub fn open_external(target: &OsStr) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let mut command = {
         let mut cmd = std::process::Command::new("explorer");
-        cmd.arg(path);
+        cmd.arg(target);
         cmd
     };
     #[cfg(target_os = "macos")]
     let mut command = {
         let mut cmd = std::process::Command::new("open");
-        cmd.arg(path);
+        cmd.arg(target);
         cmd
     };
     #[cfg(all(unix, not(target_os = "macos")))]
     let mut command = {
         let mut cmd = std::process::Command::new("xdg-open");
-        cmd.arg(path);
+        cmd.arg(target);
         cmd
     };
 
@@ -78,4 +82,9 @@ pub fn open_in_file_manager(path: &Path) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|error| error.to_string())
+}
+
+/// Open a folder in the OS file manager.
+pub fn open_in_file_manager(path: &Path) -> Result<(), String> {
+    open_external(path.as_os_str())
 }

@@ -70,5 +70,6 @@ export const api = {
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
 
   openSshDir: () => invoke<void>("open_ssh_dir"),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
   refreshAll: () => invoke<KeyInfo[]>("refresh_all"),
 };

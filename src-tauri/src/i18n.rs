@@ -205,6 +205,20 @@ pub fn t(key: &str) -> String {
                 "Cannot delete the key"
             }
         }
+        "err_open_url" => {
+            if zh {
+                "无法打开链接"
+            } else {
+                "Cannot open the link"
+            }
+        }
+        "err_bad_url" => {
+            if zh {
+                "只允许打开 https:// 链接"
+            } else {
+                "Only https:// links are allowed"
+            }
+        }
         other => other,
     };
     text.to_string()

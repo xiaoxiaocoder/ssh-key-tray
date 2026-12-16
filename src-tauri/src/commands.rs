@@ -252,6 +252,23 @@ pub fn open_ssh_dir() -> Result<(), String> {
         .map_err(|error| i18n::t_with("err_open_dir", &error.to_string()))
 }
 
+/// Open a web link (the project repository) in the default browser.
+///
+/// Only `https://` targets are accepted: the string comes from the front end
+/// and is handed to the OS shell, so it must not be able to launch anything
+/// else.
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    let target = url.trim();
+    let valid = target.starts_with("https://")
+        && !target.chars().any(|character| character.is_whitespace());
+    if !valid {
+        return Err(i18n::t("err_bad_url"));
+    }
+    paths::open_external(std::ffi::OsStr::new(target))
+        .map_err(|error| i18n::t_with("err_open_url", &error.to_string()))
+}
+
 // --- Misc -----------------------------------------------------------------
 
 /// Rescan `~/.ssh`, rebuild the tray menu and tell the window to reload.
