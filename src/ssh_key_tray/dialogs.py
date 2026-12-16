@@ -62,19 +62,35 @@ def _make_root():
 
 
 def _center(dialog, root) -> None:  # pragma: no cover - cosmetic only
-    """Show and position the dialog.
+    """Show and center the dialog on the screen.
 
     Deliberately does **not** call ``transient(root)``: on Windows making a
     toplevel transient of a *withdrawn* root hides the toplevel immediately.
     A short-lived topmost flag keeps the window visible above the tray menu.
+
+    Positioning uses ``winfo_reqwidth``/``winfo_reqheight`` because the real
+    size is still 1x1 before the window is mapped; a deferred re-center runs
+    again after the window manager has realized it (some Windows setups
+    otherwise leave the window pinned to the top-left corner).
     """
-    try:
+    def place() -> None:
         dialog.update_idletasks()
-        width, height = dialog.winfo_width(), dialog.winfo_height()
-        x = (dialog.winfo_screenwidth() // 2) - (width // 2)
-        y = (dialog.winfo_screenheight() // 2) - (height // 2)
-        dialog.geometry(f"+{x}+{y}")
+        try:
+            width = dialog.winfo_width()
+            height = dialog.winfo_height()
+            if width <= 1 or height <= 1:
+                width = dialog.winfo_reqwidth()
+                height = dialog.winfo_reqheight()
+        except Exception:
+            width, height = 360, 260
+        x = max(0, (dialog.winfo_screenwidth() - width) // 2)
+        y = max(0, (dialog.winfo_screenheight() - height) // 2)
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
+
+    try:
+        place()
         dialog.attributes("-topmost", True)
+        dialog.after(80, place)  # re-center once the window manager mapped it
         dialog.after(600, lambda: dialog.attributes("-topmost", False))
         dialog.lift()
     except Exception:
@@ -150,13 +166,22 @@ def _ask_key_options_impl(
     type_combo.grid(row=0, column=1, sticky="ew", padx=(0, 12), pady=(12, 0))
     bits_combo.grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=(4, 0))
 
+    # Explain why Ed25519's length is fixed: users often mistake 256-bit
+    # Ed25519 for being weaker than 2048-bit RSA, while it is in fact stronger.
+    hint_text = tk.StringVar()
+    hint_label = tk.Label(
+        dlg, textvariable=hint_text, anchor="w", justify="left",
+        foreground="#666666", wraplength=320,
+    )
+    hint_label.grid(row=2, column=0, columnspan=2, sticky="w", padx=12, pady=(6, 2))
+
     entries = {
         "comment": tk.Entry(dlg, textvariable=comment_var, width=30),
         "pass": tk.Entry(dlg, textvariable=pass_var, show="*", width=30),
         "confirm": tk.Entry(dlg, textvariable=confirm_var, show="*", width=30),
         "filename": tk.Entry(dlg, textvariable=filename_var, width=30),
     }
-    for row_index, key in enumerate(("comment", "pass", "confirm", "filename"), start=2):
+    for row_index, key in enumerate(("comment", "pass", "confirm", "filename"), start=3):
         tk.Label(dlg, text=labels[key], anchor="w").grid(
             row=row_index, column=0, sticky="w", padx=(12, 6), pady=(4, 0)
         )
@@ -173,8 +198,10 @@ def _ask_key_options_impl(
         bits_combo["values"] = values
         bits_var.set(str(keygen.default_bits(code)))
         bits_combo.configure(state="disabled" if len(values) == 1 else "readonly")
+        hint_text.set(t(f"hint_bits_{code}", language))
 
     type_combo.bind("<<ComboboxSelected>>", on_type_change)
+    hint_text.set(t(f"hint_bits_{default_code}", language))
 
     result: dict = {}
 
@@ -206,7 +233,7 @@ def _ask_key_options_impl(
         dlg.destroy()
 
     button_frame = tk.Frame(dlg)
-    button_frame.grid(row=6, column=0, columnspan=2, sticky="e", padx=12, pady=12)
+    button_frame.grid(row=7, column=0, columnspan=2, sticky="e", padx=12, pady=12)
     tk.Button(button_frame, text=t("btn_cancel", language), command=dlg.destroy, width=10).pack(side="right")
     tk.Button(button_frame, text=t("btn_ok", language), command=on_ok, width=10).pack(side="right", padx=(0, 8))
 

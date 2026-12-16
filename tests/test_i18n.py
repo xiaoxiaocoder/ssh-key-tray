@@ -39,3 +39,16 @@ def test_translate_explicit_language_override(tmp_path, monkeypatch):
 
 def test_unknown_key_falls_back_to_key():
     assert i18n.t("does_not_exist") == "does_not_exist"
+
+
+def test_all_languages_have_the_same_keys():
+    """Missing keys in one language would silently show English text."""
+    assert set(i18n.STRINGS["en"]) == set(i18n.STRINGS["zh"])
+
+
+def test_key_length_hints_exist():
+    for code in ("ed25519", "rsa", "ecdsa"):
+        assert i18n.t(f"hint_bits_{code}", "en")
+        assert i18n.t(f"hint_bits_{code}", "zh")
+    assert "256" in i18n.t("hint_bits_ed25519", "zh")
+    assert "RSA" in i18n.t("hint_bits_ed25519", "en")

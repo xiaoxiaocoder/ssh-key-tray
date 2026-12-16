@@ -63,6 +63,33 @@ def test_build_menu_empty_directory(tmp_path):
     assert menu.items[0].enabled is False
 
 
+def test_host_key_items_use_callable_checked_for_real_pystray(ssh_dir):
+    """Regression: pystray only accepts a callable for ``checked``.
+
+    Passing a bool raises ``ValueError('True')``/``ValueError('False')`` in
+    real pystray, which manifests as "刷新失败: True" and a menu that never
+    shows newly-added hosts.  The fake items in the other tests tolerate a
+    bool, so this test deliberately uses the real pystray classes.
+    """
+    from pystray import Menu, MenuItem
+
+    (ssh_dir / "id_ed25519").write_text("private", encoding="utf-8")
+    (ssh_dir / "config").write_text(
+        f"Host github.com\n    IdentityFile {ssh_dir / 'id_ed25519'}\n", encoding="utf-8"
+    )
+    # Must not raise ValueError('True') as it did before the fix.
+    menu = app.build_menu(ssh_dir, menu_cls=Menu, item_cls=MenuItem, language="zh")
+    hosts_submenu = next(item for item in menu.items if item.text == "主机与私钥").submenu
+    host_entry = next(item for item in hosts_submenu.items if item.text == "github.com")
+    key_item = next(item for item in host_entry.submenu.items if item.text.startswith("id_ed25519"))
+    # The checked state is evaluated lazily through the stored callable;
+    # accessing ``.checked`` must yield a bool, not raise ValueError.
+    assert key_item.checked is True
+    assert key_item.radio is True
+
+
+
+
 def test_build_menu_default_language_is_english(ssh_dir):
     menu = app.build_menu(ssh_dir, menu_cls=FakeMenu, item_cls=FakeMenuItem, language="en")
     labels = [item.label for item in menu.items]
@@ -253,4 +280,28 @@ def test_add_and_remove_host_handlers(ssh_dir, monkeypatch, recorded_notificatio
     app.make_remove_host_handler(ssh_dir, "zh")(icon, None)
     assert recorded_notifications == ["已删除主机：new.host"]
     assert hosts.load_mappings(ssh_dir.parent / ".ssh_key_tray_hosts.json") == {}
+
+
+def test_add_host_rebuilds_menu_before_success_notification(ssh_dir, monkeypatch, recorded_notifications):
+    """Regression: a stale menu must never be reported as a successful add."""
+    from ssh_key_tray import dialogs
+
+    (ssh_dir / "id_ed25519").write_text("private", encoding="utf-8")
+    monkeypatch.setattr(dialogs, "ask_host_mapping", lambda *a, **k: ("new.host", "id_ed25519"))
+
+    order = []
+
+    def tracking_menu(directory):
+        order.append("rebuild")
+        return object()
+
+    monkeypatch.setattr(app, "build_menu", tracking_menu)
+    original_notify = app._notify
+    monkeypatch.setattr(
+        app, "_notify", lambda message, title=None: (order.append("notify"), original_notify(message, title))
+    )
+
+    app.make_add_host_handler(ssh_dir, "zh")(FakeIcon(), None)
+    assert order == ["rebuild", "notify"]
+    assert recorded_notifications == ["已添加主机：new.host"]
 

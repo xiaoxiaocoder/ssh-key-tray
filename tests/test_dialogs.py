@@ -77,6 +77,12 @@ class FakeDialog:
     def winfo_height(self):
         return 200
 
+    def winfo_reqwidth(self):
+        return 300
+
+    def winfo_reqheight(self):
+        return 200
+
     def winfo_screenwidth(self):
         return 1920
 
@@ -89,8 +95,8 @@ class FakeDialog:
     def attributes(self, *args):
         self.calls.append(("attributes", args))
 
-    def after(self, *args):
-        self.calls.append("after")
+    def after(self, delay, callback):
+        self.calls.append(("after", delay))
 
     def lift(self):
         self.calls.append("lift")
@@ -108,3 +114,19 @@ def test_center_never_makes_toplevel_transient():
     assert "transient" not in dialog.calls
     assert "lift" in dialog.calls
     assert any(isinstance(call, tuple) and call[0] == "attributes" for call in dialog.calls)
+
+
+def test_center_positions_dialog_at_screen_center():
+    dialog = FakeDialog()
+    dialogs._center(dialog, object())
+    geometry = [call[1] for call in dialog.calls if isinstance(call, tuple) and call[0] == "geometry"]
+    # 1920x1080 screen, 300x200 window -> x=810, y=440.
+    assert geometry == ["300x200+810+440"]
+
+
+def test_center_recenters_after_window_is_mapped():
+    dialog = FakeDialog()
+    dialogs._center(dialog, object())
+    delayed = [call[1] for call in dialog.calls if isinstance(call, tuple) and call[0] == "after"]
+    assert 80 in delayed  # deferred re-center after the WM maps the window
+    assert 600 in delayed  # topmost reset

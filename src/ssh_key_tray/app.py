@@ -201,8 +201,10 @@ def make_add_host_handler(
         host, filename = choice
         ok, error = hosts.add_mapping(host, str(directory / filename), _mapping_path(directory))
         if ok:
-            _notify(t("host_added", language, host=host))
+            # Rebuild first: only report success once the new menu is actually
+            # installed, otherwise a rebuild error would show a false success.
             icon.menu = build_menu(directory)
+            _notify(t("host_added", language, host=host))
         else:
             _notify(t("host_add_failed", language, error=error))
 
@@ -234,8 +236,8 @@ def make_remove_host_handler(
             return
         ok, error = hosts.remove_mapping(chosen, _mapping_path(directory))
         if ok:
-            _notify(t("host_removed", language, host=chosen))
             icon.menu = build_menu(directory)
+            _notify(t("host_removed", language, host=chosen))
         else:
             _notify(t("host_remove_failed", language, error=error))
 
@@ -265,11 +267,15 @@ def _hosts_menu(
             label = os.path.basename(key_path)
             if is_current:
                 label += f"  ({t('host_current', language)})"
+            # pystray requires ``checked`` to be a callable (it is evaluated
+            # lazily with the item as its argument).  Passing a raw bool here
+            # raises ValueError('True'/'False') when the menu is built, which
+            # breaks refresh and leaves the menu stale after adding a host.
             key_items.append(
                 item_cls(
                     label,
                     make_host_key_handler(entry.host, key_path, directory, language),
-                    checked=is_current,
+                    checked=lambda _item, value=is_current: value,
                     radio=True,
                 )
             )

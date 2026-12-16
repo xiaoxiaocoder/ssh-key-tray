@@ -66,6 +66,10 @@ Once started, an icon appears in your system tray. Click it to:
   ECDSA), bit length, comment, passphrase and filename. The pair is written to
   `~/.ssh` and the menu refreshes automatically. Requires `ssh-keygen` on
   `PATH` (Windows 10+ ships it as OpenSSH Client; otherwise install OpenSSH).
+  Note: Ed25519 keys are **always 256-bit** (the algorithm fixes the length and
+  `ssh-keygen` rejects `-b` for it). This is not weaker than RSA-2048 — it is
+  roughly equivalent to RSA-3072 and is GitHub's recommended key type; choose
+  RSA if you specifically need a configurable bit length.
 - **Hosts & keys** — hover to see configured hosts. Each host expands to the
   private keys in `~/.ssh` that have a matching `.pub`; the current
   `IdentityFile` is marked. Selecting one updates that host's `IdentityFile`

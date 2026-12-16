@@ -7,10 +7,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Fixed the "刷新失败: True" notification and host mappings that appeared to
+  save successfully but never showed up in the "Hosts & keys" menu. pystray
+  requires `checked` to be a callable; a raw boolean raised `ValueError` and
+  left the menu stale. Menus are now rebuilt before success is reported.
 - Dialogs (generate key / add-remove host mapping) no longer flash and close
   instantly on Windows: Tk now runs on its own thread instead of nested inside
   pystray's Win32 message loop, and the window is no longer made transient of
   a withdrawn root.
+- Dialogs are now centered on screen (with a deferred re-center after the
+  window manager maps them) instead of appearing in the top-left corner.
+
+### Changed
+- The key-generation dialog now explains why Ed25519 is fixed at 256 bits
+  (equivalent to RSA-3072 and recommended by GitHub), and shows guidance for
+  RSA and ECDSA length options.
 
 ### Added
 - Generate SSH key pairs from the tray dialog: Ed25519 / RSA / ECDSA, bit
