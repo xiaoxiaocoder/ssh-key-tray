@@ -96,17 +96,22 @@ pub fn is_autostart_active(app: &tauri::AppHandle) -> bool {
         .unwrap_or_else(|_| autostart_pref())
 }
 
-/// First launch: register the login item so the checkbox reflects reality.
-pub fn ensure_defaults(app: &tauri::AppHandle) {
+/// Keep the login item in sync with the stored preference on every launch.
+///
+/// Start-on-boot is on by default, and the OS registration is also re-applied
+/// when it went missing (registry entry cleaned, binary moved), so the switch
+/// never sits in the off position while the preference says otherwise.  The
+/// settings file is created on first launch so the JSON matches what the UI
+/// shows; an existing file is left untouched.
+pub fn ensure_autostart(app: &tauri::AppHandle) {
     use tauri_plugin_autostart::ManagerExt;
 
-    if crate::paths::settings_path().exists() {
-        return;
-    }
     if autostart_pref() {
         let _ = app.autolaunch().enable();
     }
-    let _ = write_settings(&read_settings());
+    if !crate::paths::settings_path().exists() {
+        let _ = write_settings(&read_settings());
+    }
 }
 
 /// Toggle the login item at the OS level and remember the choice.

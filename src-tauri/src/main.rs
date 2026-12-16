@@ -45,7 +45,7 @@ fn main() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
-            settings::ensure_defaults(&handle);
+            settings::ensure_autostart(&handle);
             tray::create(&handle)?;
             // The window stays hidden on purpose: the app lives in the tray,
             // and a left click on the icon (or a second launch) opens it.
