@@ -44,6 +44,23 @@ BUILD_CACHE = ROOT / ".build" / "flet_client"
 DOC_FILES = ("README.md", "README.zh-CN.md", "CHANGELOG.md", "LICENSE")
 
 
+def _configure_output_encoding() -> None:
+    """Keep Chinese messages readable in Git Bash / MSYS terminals.
+
+    Windows Python defaults to the ANSI code page (cp936 on Chinese systems),
+    but mintty expects UTF-8, so status lines turn into mojibake.  Native cmd
+    and PowerShell keep the default because they render the ANSI code page
+    correctly.
+    """
+    if os.name != "nt" or not os.environ.get("MSYSTEM"):
+        return
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except Exception:
+            pass
+
+
 def _check_dependencies() -> None:
     """Fail early with an actionable message instead of a raw traceback.
 
@@ -250,6 +267,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    _configure_output_encoding()
     _check_dependencies()
 
     tag = get_platform_tag()
