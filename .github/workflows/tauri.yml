@@ -151,6 +151,20 @@ jobs:
         with:
           path: dist
 
+      # Bundles include the AppImage tooling Tauri downloads (linuxdeploy*), which
+      # would otherwise be uploaded as if it were an installer. Pick the real
+      # artefacts by name instead of globbing the whole bundle tree.
+      - name: Stage the installers
+        if: steps.existing.outputs.attached == 'false'
+        run: |
+          mkdir -p release-assets
+          find dist -type f \
+            \( -name '*.dmg' -o -name '*.deb' -o -name '*.msi' -o -name '*.exe' \) \
+            -exec cp {} release-assets/ \;
+          find dist -type f -name '*.AppImage' ! -name 'linuxdeploy*' \
+            -exec cp {} release-assets/ \;
+          ls -l release-assets
+
       - name: Publish the release
         if: steps.existing.outputs.attached == 'false'
         uses: softprops/action-gh-release@v2
@@ -163,9 +177,4 @@ jobs:
           make_latest: true
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: |
-            dist/**/*.dmg
-            dist/**/*.deb
-            dist/**/*.AppImage
-            dist/**/*.exe
-            dist/**/*.msi
+          files: release-assets/*
