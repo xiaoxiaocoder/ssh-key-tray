@@ -40,6 +40,27 @@ DIST = ROOT / "dist"
 DOC_FILES = ("README.md", "README.zh-CN.md", "CHANGELOG.md", "LICENSE")
 
 
+def _check_dependencies() -> None:
+    """Fail early with an actionable message instead of a raw traceback.
+
+    PyInstaller must be importable by the *same* interpreter running this
+    script.  Different Python installs on one machine often have separate
+    site-packages, which is a common source of build failures.
+    """
+    try:
+        import PyInstaller  # noqa: F401
+    except ImportError:
+        print(
+            "错误：当前 Python 解释器缺少 PyInstaller，无法打包。\n"
+            f"  解释器: {sys.executable}\n"
+            "请先安装项目开发依赖，例如：\n"
+            f'  "{sys.executable}" -m pip install -e ".[dev]"\n'
+            "安装后重新运行本脚本。",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from None
+
+
 def _run(command: list[str]) -> None:
     print("+", " ".join(str(part) for part in command), flush=True)
     subprocess.run([str(part) for part in command], cwd=ROOT, check=True)
@@ -124,6 +145,8 @@ def main() -> int:
         help="keep the console window attached (useful for diagnosing a build)",
     )
     args = parser.parse_args()
+
+    _check_dependencies()
 
     tag = get_platform_tag()
     basename = f"ssh-key-tray-v{__version__}-{tag}"
