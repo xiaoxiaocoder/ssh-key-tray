@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Build a distributable archive for the current platform.
+
+The script is the single place where packaging decisions live:
+
+* version comes from ``ssh_key_tray.__version__`` (one source of truth);
+* the artifact tag comes from ``ssh_key_tray.platform_utils.get_platform_tag``;
+* PyInstaller produces a one-file binary (a ``.app`` bundle on macOS);
+* the binary is archived together with the docs and the license.
+
+Result (written to ``dist/``)::
+
+    ssh-key-tray-v<version>-<os>-<arch>.zip   (Windows, macOS)
+    ssh-key-tray-v<version>-<os>-<arch>.tar.gz (Linux)
+
+Usage::
+
+    python scripts/build.py
+    python scripts/build.py --debug   # keep console window for diagnosis
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+sys.path.insert(0, str(SRC))
+
+from ssh_key_tray import __version__  # noqa: E402
+from ssh_key_tray.platform_utils import get_platform_tag  # noqa: E402
+
+DIST = ROOT / "dist"
+DOC_FILES = ("README.md", "README.zh-CN.md", "CHANGELOG.md", "LICENSE")
+
+
+def _run(command: list[str]) -> None:
+    print("+", " ".join(str(part) for part in command), flush=True)
+    subprocess.run([str(part) for part in command], cwd=ROOT, check=True)
+
+
+def _hidden_imports() -> list[str]:
+    imports = ["pystray", "pyperclip", "PIL", "PIL.Image", "PIL.ImageDraw"]
+    if sys.platform == "win32":
+        imports.append("pystray._win32")
+    elif sys.platform == "darwin":
+        imports.append("pystray._darwin")
+    else:
+        imports.extend(["pystray._appindicator", "pystray._gtk"])
+    return imports
+
+
+def build_binary(basename: str, debug: bool) -> None:
+    """Invoke PyInstaller to create the platform binary / bundle."""
+    command = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        "--onefile",
+        "--name",
+        basename,
+    ]
+    if not debug:
+        # macOS turns this into a double-clickable .app bundle.
+        command.append("--windowed")
+    for module in _hidden_imports():
+        command += ["--hidden-import", module]
+    command.append(str(SRC / "ssh_key_tray" / "__main__.py"))
+    _run(command)
+
+
+def package(basename: str) -> Path:
+    """Archive the built binary with documentation; return the archive path."""
+    system = get_platform_tag().split("-")[0]
+    DIST.mkdir(exist_ok=True)
+    docs = [ROOT / name for name in DOC_FILES if (ROOT / name).is_file()]
+
+    if system == "windows":
+        binary = DIST / f"{basename}.exe"
+        archive = DIST / f"{basename}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.write(binary, arcname=binary.name)
+            for doc in docs:
+                bundle.write(doc, arcname=doc.name)
+        return archive
+
+    if system == "macos":
+        app = DIST / f"{basename}.app"
+        archive = DIST / f"{basename}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            for path in sorted(app.rglob("*")):
+                if path.is_file():
+                    bundle.write(path, arcname=str(path.relative_to(DIST)))
+            for doc in docs:
+                bundle.write(doc, arcname=doc.name)
+        return archive
+
+    binary = DIST / basename
+    archive = DIST / f"{basename}.tar.gz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(binary, arcname=binary.name)
+        for doc in docs:
+            bundle.add(doc, arcname=doc.name)
+    return archive
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="keep the console window attached (useful for diagnosing a build)",
+    )
+    args = parser.parse_args()
+
+    tag = get_platform_tag()
+    basename = f"ssh-key-tray-v{__version__}-{tag}"
+    print(f"Building {basename} ...")
+    build_binary(basename, args.debug)
+    archive = package(basename)
+    print(f"Artifact: {archive}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
