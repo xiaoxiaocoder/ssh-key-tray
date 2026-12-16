@@ -61,9 +61,45 @@ def _check_dependencies() -> None:
         raise SystemExit(1) from None
 
 
+def _check_output_unlocked(basename: str) -> None:
+    """Warn clearly if a previous build's binary is still running/locked.
+
+    On Windows a running tray app holds its ``.exe`` open, which makes
+    PyInstaller fail with ``WinError 5 拒绝访问`` when it tries to overwrite
+    the file.  Detecting this up front turns a confusing traceback into an
+    actionable message.
+    """
+    if sys.platform != "win32":
+        return
+    output = DIST / f"{basename}.exe"
+    if not output.exists():
+        return
+    try:
+        with output.open("r+b"):
+            pass
+    except OSError:
+        print(
+            "错误：无法覆盖已存在的输出文件，可能被正在运行的程序占用：\n"
+            f"  {output}\n"
+            "请先退出正在运行的 SSH Key Tray（在系统托盘图标上点“退出”），\n"
+            "或在任务管理器中结束 ssh-key-tray 相关进程，然后重新构建。",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from None
+
+
 def _run(command: list[str]) -> None:
     print("+", " ".join(str(part) for part in command), flush=True)
-    subprocess.run([str(part) for part in command], cwd=ROOT, check=True)
+    try:
+        subprocess.run([str(part) for part in command], cwd=ROOT, check=True)
+    except subprocess.CalledProcessError as exc:
+        print(
+            f"\n错误：打包命令失败，退出码 {exc.returncode}。\n"
+            "若提示“拒绝访问 / Permission denied”，请确认没有正在运行的 "
+            "ssh-key-tray 进程占用 dist 目录中的 exe，退出后重试。",
+            file=sys.stderr,
+        )
+        raise SystemExit(exc.returncode) from None
 
 
 def _hidden_imports() -> list[str]:
@@ -151,6 +187,7 @@ def main() -> int:
     tag = get_platform_tag()
     basename = f"ssh-key-tray-v{__version__}-{tag}"
     print(f"Building {basename} ...")
+    _check_output_unlocked(basename)
     build_binary(basename, args.debug)
     archive = package(basename)
     print(f"Artifact: {archive}")
