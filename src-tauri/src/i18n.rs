@@ -65,6 +65,41 @@ pub fn t(key: &str) -> String {
                 "Invalid host (use a domain, IP or host alias)"
             }
         }
+        "err_host_empty" => {
+            if zh {
+                "请输入主机地址"
+            } else {
+                "Enter a host address"
+            }
+        }
+        "err_host_chars" => {
+            if zh {
+                "主机地址不能包含空格或换行"
+            } else {
+                "The host cannot contain spaces or line breaks"
+            }
+        }
+        "err_host_no_port" => {
+            if zh {
+                "只填主机名或 IP，不要带 user@、端口或路径"
+            } else {
+                "Host name or IP only — no user@, port or path"
+            }
+        }
+        "err_host_wildcard" => {
+            if zh {
+                "不支持通配符（* ? !），请填写具体主机"
+            } else {
+                "Wildcards (* ? !) are not supported — name a single host"
+            }
+        }
+        "err_host_too_long" => {
+            if zh {
+                "主机地址过长（最多 253 个字符）"
+            } else {
+                "The host is too long (253 characters at most)"
+            }
+        }
         "err_key_required" => {
             if zh {
                 "请选择一个私钥"

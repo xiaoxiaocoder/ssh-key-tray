@@ -8,10 +8,16 @@
 
 use serde::Serialize;
 use std::fs;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 pub const BACKUP_SUFFIX: &str = ".ssh-key-tray.bak";
 const TEMP_SUFFIX: &str = ".ssh-key-tray.tmp";
+
+/// Longest legal DNS name in presentation form.
+const MAX_HOST_LEN: usize = 253;
+const MAX_LABEL_LEN: usize = 63;
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -257,6 +263,89 @@ pub fn merge_hosts(ssh_dir: &Path, mapping_path: &Path) -> Vec<HostInfo> {
             }
         })
         .collect()
+}
+
+/// Characters that would make the value mean something else in an OpenSSH
+/// config (`user@host`, paths, quoting, comments, …) or inject new directives.
+const FORBIDDEN: [char; 21] = [
+    '@', '/', '\\', '#', '"', '\'', '`', '$', '&', '|', ';', '=', ',', '<', '>', '(', ')', '[',
+    ']', '{', '}',
+];
+
+/// Checks that a value can be used as an OpenSSH `Host` pattern.
+///
+/// Returns the trimmed host on success, otherwise the i18n key describing the
+/// problem. Everything returned here is written verbatim into `~/.ssh/config`,
+/// so the rules are deliberately strict: no whitespace (would start a new
+/// directive), no wildcards (a `Host *` pattern would capture every host).
+///
+/// Kept in sync with `validateHost` in `ui/components/AddHostDialog.vue`.
+pub fn validate_host(value: &str) -> Result<String, &'static str> {
+    let host = value.trim();
+    if host.is_empty() {
+        return Err("err_host_empty");
+    }
+    if host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("err_host_chars");
+    }
+    if host.contains(['*', '?', '!']) {
+        return Err("err_host_wildcard");
+    }
+    if host.contains(FORBIDDEN) {
+        return Err("err_host_no_port");
+    }
+    if host.len() > MAX_HOST_LEN + 1 {
+        return Err("err_host_too_long");
+    }
+
+    // A single trailing dot marks a fully qualified name.
+    let body = host.strip_suffix('.').unwrap_or(host);
+    if body.is_empty() || body.len() > MAX_HOST_LEN {
+        return Err("err_host_too_long");
+    }
+
+    if body.contains(':') {
+        return match ipv6_addr(body) {
+            true => Ok(host.to_string()),
+            // `host:22` lands here: a port is not part of a Host pattern.
+            false => Err("err_host_no_port"),
+        };
+    }
+    if body
+        .split('.')
+        .all(|part| part.chars().all(|c| c.is_ascii_digit()))
+    {
+        return match Ipv4Addr::from_str(body) {
+            Ok(_) => Ok(host.to_string()),
+            Err(_) => Err("err_invalid_host"),
+        };
+    }
+    if is_dns_name(body) {
+        Ok(host.to_string())
+    } else {
+        Err("err_invalid_host")
+    }
+}
+
+/// IPv6 literal, optionally with a `%zone` suffix (`fe80::1%eth0`).
+fn ipv6_addr(value: &str) -> bool {
+    let address = value.split('%').next().unwrap_or(value);
+    address.contains(':') && Ipv6Addr::from_str(address).is_ok()
+}
+
+/// DNS name or plain host alias: dot-separated labels of 1–63 characters.
+/// Underscores are allowed because internal hosts and user-defined aliases
+/// commonly use them even though DNS does not.
+fn is_dns_name(value: &str) -> bool {
+    value.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= MAX_LABEL_LEN
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    })
 }
 
 /// Format a private-key path the way OpenSSH expects it: forward slashes and
@@ -543,4 +632,81 @@ pub fn remove_key_mappings(key_path: &Path, path: &Path) -> Result<usize, String
         save_mappings(&pairs, path)?;
     }
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_host;
+
+    fn accepted(host: &str) -> bool {
+        validate_host(host).is_ok()
+    }
+
+    #[test]
+    fn accepts_real_hosts() {
+        for host in [
+            "github.com",
+            "codeup.aliyun.com",
+            "git.example.co.uk",
+            "localhost",
+            "build-box",
+            "my_server",
+            "192.168.1.10",
+            "10.0.0.1",
+            "github.com.",
+            "2001:db8::1",
+            "fe80::1%eth0",
+            "  github.com  ",
+        ] {
+            assert!(accepted(host), "{host} should be accepted");
+        }
+    }
+
+    #[test]
+    fn rejects_injections_and_wildcards() {
+        for host in [
+            "git@github.com",
+            "github.com:22",
+            "github.com/repo",
+            "*.com",
+            "?",
+            "!",
+            "a b",
+        ] {
+            assert!(!accepted(host), "{host} should be rejected");
+        }
+        // A line break would let the caller slip extra directives into the file.
+        assert!(!accepted("evil.com\nHost *"));
+        assert!(!accepted("evil.com\rIdentityFile ~/.ssh/id_rsa"));
+        assert_eq!(validate_host("evil.com\nHost *"), Err("err_host_chars"));
+    }
+
+    #[test]
+    fn rejects_malformed_addresses() {
+        for host in [
+            "",
+            "   ",
+            ".",
+            "..",
+            "-leading.com",
+            "trailing-.com",
+            "999.1.1.1",
+            "1.2.3",
+            "2001:db8::zz",
+        ] {
+            assert!(!accepted(host), "{host:?} should be rejected");
+        }
+        assert_eq!(validate_host(""), Err("err_host_empty"));
+        assert_eq!(validate_host("999.1.1.1"), Err("err_invalid_host"));
+        assert_eq!(validate_host("github.com:2222"), Err("err_host_no_port"));
+    }
+
+    #[test]
+    fn rejects_oversized_names() {
+        let long_label = "a".repeat(64);
+        assert!(!accepted(&format!("{long_label}.com")));
+        let long_name = "abcdefghij".repeat(26);
+        assert!(!accepted(&long_name));
+        assert_eq!(validate_host(&long_name), Err("err_host_too_long"));
+    }
 }

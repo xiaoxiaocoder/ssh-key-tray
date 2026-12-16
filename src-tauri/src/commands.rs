@@ -195,6 +195,9 @@ pub fn add_host_mapping(app: AppHandle, host: String, key_path: String) -> Resul
     if key_path.trim().is_empty() {
         return Err(i18n::t("err_key_required"));
     }
+    // The value ends up verbatim in ~/.ssh/config, and the UI is not the only
+    // possible caller, so it is validated here as well.
+    let host = hosts::validate_host(&host).map_err(i18n::t)?;
     let dir = paths::ssh_dir();
     let config_result = hosts::set_identity_file(&host, &key_path, &dir);
     hosts::add_mapping(&host, &key_path, &paths::hosts_mapping_path())?;
